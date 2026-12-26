@@ -68,6 +68,8 @@ CAPITULOS: list[tuple[str, list[str]]] = [
         "As análises",
         [
             "guia:tempo",
+            "guia:aparencia",
+            "guia:ima",
             "guia:espectro",
             "guia:tons",
             "guia:bandas",

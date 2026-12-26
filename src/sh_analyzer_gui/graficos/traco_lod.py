@@ -49,6 +49,7 @@ import pyqtgraph as pg
 from pyqtgraph import functions as fn
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
+from shiboken6 import isValid
 
 from ..dados.aparencia_do_traco import AparenciaDoTraco
 from ..dados.consulta import (
@@ -262,7 +263,8 @@ class TracoLOD(pg.GraphicsObject):
     def _passa_do_orcamento(self) -> bool:
         """Se os traços desta tela, somados, custam mais do que cabe num quadro."""
         cena = self.scene()
-        return sum(t.custo_ms for t in _TRACOS if t.scene() is cena and t.isVisible()) > ORCAMENTO_MS
+        daqui = (t for t in _TRACOS if isValid(t) and t.scene() is cena and t.isVisible())
+        return sum(t.custo_ms for t in daqui) > ORCAMENTO_MS
 
     def _afinar_enquanto_anda(self) -> None:
         """A janela mudou: se os traços da tela não cabem no quadro, o próximo sai mais simples (fino, e com as colunas

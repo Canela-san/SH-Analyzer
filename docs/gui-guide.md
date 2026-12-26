@@ -25,7 +25,7 @@ de uma comunicação pela rede (72 kHz).
    se abre no centro, com a forma de onda da rede. A roda do mouse aproxima (em cima de um eixo, só nele; com Shift, anda
    no tempo), arrastar desloca, F ajusta tudo à vista e Backspace volta ao zoom anterior. Aproxime até ver poucos ciclos
    de 60 Hz: a ondulação fina por cima da senoide são os supraharmônicos.
-3. **Medir com os cursores.** Aperte C: os cursores A e B aparecem no gráfico, e cada um se arrasta com o mouse. A aba
+3. **Medir com os cursores.** Aperte C: os cursores C1 e C2 aparecem no gráfico, e cada um se arrasta com o mouse. A aba
    **Medidas**, no painel de baixo (Ctrl+J), mostra os instantes, o Δt e o 1/Δt e, de cada traço, os valores entre os
    cursores: o RMS, a média e os extremos. Ponha os cursores um ciclo da rede um do outro: o 1/Δt dá perto de 60 Hz.
 4. **Ver o espectro.** Aperte Ctrl+E: o espectro da vista abre numa aba nova. Os picos dos supraharmônicos estão em
@@ -165,7 +165,7 @@ o arquivo (o CRC das amostras confere que é a mesma), e os traços voltam.
 ## O inspetor {#inspetor}
 
 O **Inspetor** mostra o que está selecionado: de uma captura, o cabeçalho inteiro (a placa, o comando, as faixas, os
-ganhos, a integridade); de um traço, o nome, a cor, a unidade, o ganho, o offset, o deslocamento no tempo e a
+ganhos, a integridade); de um traço, o nome, a cor, a [aparência](#aparencia), a unidade, o ganho, o offset, o deslocamento no tempo e a
 **cadeia de processamento** (as transformações, ver adiante). Os campos aceitam prefixos ("2,5k", "1,2 mV").
 
 ## A barra de cada vista {#barra-da-vista}
@@ -184,7 +184,7 @@ espaço, os nomes saem e fica o ícone. A setinha de um botão com menu (a grade
 | Zoom em caixa | Z | O próximo arrasto desenha a caixa; Esc desarma. |
 | Grade | G | A grade de leitura: desligada (ao abrir); o primeiro G liga as linhas horizontais (as principais e as secundárias, tracejadas); o segundo, as verticais também (na frequência log, as secundárias são as de 2 a 9 de cada década); o terceiro desliga. A setinha ao lado escolhe o estado. Vai para o projeto, e a figura feita da vista a herda. |
 | Valores | V | O número sob o mouse em cada curva (na vista de tempo, o mínimo e o máximo da coluna; de perto, a amostra), na imagem e nas barras. |
-| Cursores | C | Os cursores A e B. |
+| Cursores | C | Os cursores C1 e C2. Na vista de tempo, a setinha ao lado os põe em 1, 2, 5, 10 ou 12 ciclos da rede, ou em quantos você quiser ([Medir ciclos](#tempo)). |
 | Anotar | A | A barra de anotação. |
 | Editar os dados | E | Na vista de tempo: seleciona um trecho e fica só com ele ([Recortar](#recortar)). |
 
@@ -215,16 +215,74 @@ arrasta o `.zip`. Nada é enviado sozinho. Se um gráfico desenhar errado, Ctrl+
 ## A vista de tempo {#tempo}
 
 A forma de onda de cada traço, desenhada da pirâmide da captura (a navegação é imediata, mesmo em capturas de horas:
-o desenho mostra o mínimo e o máximo de cada pixel, sem perder um pico). A roda do mouse aproxima (em cima de um
+o desenho mostra o mínimo e o máximo de cada pixel, sem perder um pico). De longe, quando cada pixel cobre só um pedaço do
+ciclo da rede, uma faixa clara atrás do traço mostra o mínimo e o máximo do ciclo inteiro: sem ela, uma senoide de amplitude
+constante pareceria subir e descer. A roda do mouse aproxima (em cima de um
 eixo, só nele; com Shift, anda no tempo), arrastar desloca, Z faz o zoom em caixa, F ajusta tudo e Backspace volta
 ao zoom anterior; Alt e arrastar um traço o desloca no tempo. Os traços podem ter escalas próprias, faixas
 separadas ou sobrepostas e eixos ligados entre vistas.
 
-**Os cursores** (C) marcam A e B: as Medidas trazem os instantes, o Δt, o 1/Δt e, de cada traço, os valores entre
+**Os cursores** (C) marcam C1 e C2: as Medidas trazem os instantes, o Δt, o 1/Δt e, de cada traço, os valores entre
 eles. As setas andam com os cursores (Shift: dez passos); o Esc solta o cursor, e as setas voltam a andar o gráfico. As análises ligadas a esta vista usam a captura inteira,
 a janela visível ou o trecho dos cursores (o seletor "Captura / Janela / Cursores" de cada uma).
 
+**Medir ciclos:** a setinha ao lado do botão dos cursores tem "C1 e C2 em 1 ciclo", "em 2", "5", "10" e "12 ciclos" (10
+ciclos em 50 Hz e 12 em 60 Hz são a janela de 200 ms das normas), e **Outro número de ciclos…**. O C1 vai para um zero
+subindo da fundamental, e o C2, para o mesmo zero tantos ciclos depois. As Medidas mostram a frequência que eles dão, com a
+incerteza, e a **fase** de cada outro traço em relação ao primeiro (negativa: atrasado). Quanto mais ciclos, menor a
+incerteza da frequência.
+
 **Tirar traços da vista:** selecione o traço (um clique perto dele, ou no chip; Ctrl + clique soma outro à seleção) e use **Remover os traços selecionados** (Del).
+
+## A aparência dos traços {#aparencia}
+
+Cada traço tem a sua cor, a sua espessura e o seu desenho. Eles ficam no projeto, e as figuras, os pacotes de publicação e o
+PGFPlots saem iguais à tela.
+
+**Um clique na curva** abre, ao lado dela, uma barra pequena: a cor, a espessura, o traço, o desenho e a opacidade. O último
+botão dela leva ao inspetor, onde está tudo. O zoom, o Esc e o clique em outro lugar a fecham. Quem não a quer desliga
+**Barra ao clicar numa curva** em Configurações → Aparência.
+
+**No inspetor**, com o traço selecionado:
+
+- **Cor:** as do tema (que mudam com o claro e o escuro) e, em **Outras cores**, três paletas (uma delas segura para o
+  daltonismo), as recentes, o código (`#1e88e5`) e o **conta-gotas**, que pega a cor de um ponto da janela;
+- **Espessura** (1 a 8 px), **traço** (contínuo, tracejado, pontilhado, traço e ponto, traço longo ou um padrão próprio) e
+  **opacidade**. O tracejado anda com o sinal quando o gráfico anda;
+- **Desenho:** a linha, os degraus (o valor de cada amostra mantido até a seguinte), só pontos, a linha com pontos, as
+  hastes, a área até o zero e a envoltória;
+- **Marcador** das amostras: a forma, o tamanho e o espaço entre eles;
+- **Outra cor acima de um limite:** o que passa do valor muda de cor (e, se quiser, também abaixo do mesmo valor negativo);
+- **Contorno**, que separa os traços sobrepostos; **o nome na ponta da curva**; e a **ordem** (atrás ou na frente dos outros);
+- **Voltar ao traço simples** desfaz tudo isso, menos a cor.
+
+Com vários traços selecionados, a mudança vale para todos. Cada mudança é um passo de desfazer. Enquanto o gráfico anda, um
+traço pesado de pintar aparece fino, e o desenho inteiro volta quando ele para.
+
+## O ímã e os ângulos {#ima}
+
+O **ímã** prende os cursores e os desenhos nos pontos que importam da onda: os zeros e os picos. O comando **Ímã** (F3) o liga e
+desliga, e a chave dele fica no rodapé da janela, ao lado da dos **Passos de ângulo** (F10). Ligado, perto de um ponto aparecem
+a marca e o nome dele ("zero da fundamental ↑"), e o cursor vai para lá.
+
+- **O zero e o pico são da fundamental**, e não do sinal cru: a ondulação do chaveamento cruza o zero muitas vezes por ciclo,
+  e a fundamental, duas. Um ciclo medido assim no exemplo erra menos de 1 mHz. O clique direito na chave (ou a setinha dela)
+  escolhe outra referência: um harmônico, o sinal filtrado até uma frequência ou o sinal como está;
+- **os outros pontos** da vista de tempo: os ângulos da onda (de 30 em 30 graus, ou outro passo), os picos do sinal, as
+  amostras, o cruzamento de dois traços ou com um nível, e o começo e o fim dos eventos. No espectro: os picos, os múltiplos
+  da fundamental e o centro das bandas de 200 Hz;
+- **os pontos dos desenhos:** as pontas, os cantos e os meios, os centros e os quadrantes, as interseções, a perpendicular e a
+  tangente, e o ponto mais perto;
+- **o raio** diz de quantos pixels ele puxa.
+
+**Durante um gesto,** o Ctrl inverte o ímã (o solta, se está ligado; o liga, se não), e o Tab passa ao próximo ponto por
+perto. Alt e as setas levam o cursor ativo ao ponto ao lado. Quando a vista não tem os zeros (menos de 3 ciclos, um trecho
+longo demais, um sinal sem a rede), a chave mostra um aviso, e a folha dela diz por quê.
+
+**Os passos de ângulo:** as linhas e as setas param nos múltiplos de 15 graus, e o ângulo aparece ao lado do mouse. O passo se
+escolhe na chave (a roda do mouse em cima dela também o muda), e o ângulo pode contar da linha anterior. O Shift prende na
+horizontal e na vertical. O ângulo é o da tela: uma linha a 30° muda de inclinação quando o zoom muda. Os retângulos, as
+elipses, os textos e os marcadores **giram** pela alça de cima, nos mesmos passos, ou por **Giro**, no clique direito.
 
 ## As anotações: o gráfico como caderno {#anotacoes}
 
@@ -258,8 +316,8 @@ cadeado trava a anotação (ela não se move nem muda pelo mouse). Cada mudança
 O clique direito no gráfico também põe cada tipo ali e, perto de uma anotação, muda o estilo dela; e leva ao
 caderno de notas uma referência ao ponto, ao trecho entre os cursores, à janela visível ou à anotação.
 
-**O alvo que gruda no dado:** com o Ctrl, a ponta da seta e o marcador grudam na amostra mais perto do traço (no
-espectro, no pico). O botão da mira, na barra de anotação, deixa o grudar sempre ligado, e então o Ctrl o solta.
+**Nos pontos da onda:** o botão do ímã, na barra de anotação, é o mesmo do rodapé (F3). Com ele, a ponta da seta, o marcador e
+os cantos se prendem nos zeros, nos picos e nos outros desenhos ([O ímã e os ângulos](#ima)).
 
 **A lista das anotações** (a aba **Anotações** do painel de baixo) mostra as da vista à frente, por grupo, com o
 tipo, o texto e onde estão. O clique leva o gráfico até a anotação; a caixa a mostra ou esconde (a escondida não vai
@@ -944,9 +1002,9 @@ o NVDA, por uma pessoa, **ainda não foi feita**. Se algo for lido errado, conte
 ## As configurações {#configuracoes}
 
 Cada página agrupa as opções em cartões, com a explicação de cada uma ao lado; a página rola quando não cabe.
-O tema, a **tela de carregamento** (a animação enquanto o aplicativo carrega, na partida: o **Espectro**, o padrão, o
-**Ciclo**, o **Lissajous**, a **Aleatória**, uma delas sorteada a cada partida, ou **Nenhuma**; o **Ver** mostra cada
-uma; a janela aparece já pronta), a **cor de acento** (a da seleção, do foco e dos botões principais), o **contraste** (o alto: o fundo puro, o
+O tema, a **tela de carregamento** (a animação enquanto o aplicativo carrega, na partida: onze desenhos, numa grade de
+miniaturas que se movem sob o mouse, a **Aleatória**, que sorteia entre os marcados na grade, ou **Nenhuma**; o **Ver** mostra a
+escolhida no tamanho certo; a janela aparece já pronta), a **cor de acento** (a da seleção, do foco e dos botões principais), o **contraste** (o alto: o fundo puro, o
 texto e as bordas bem marcados), a **densidade** (a compacta põe mais linhas na árvore e nas tabelas), a **escala** da interface (90 a 150 %,
 também pelo Ctrl+= e Ctrl+−; vale ao reabrir; no Windows, sobre o tamanho que a interface tem no Linux na mesma tela,
 ou sobre a escala do Windows com o **Seguir a escala do Windows**), o **idioma** (o português ou o inglês; "o do sistema" usa o

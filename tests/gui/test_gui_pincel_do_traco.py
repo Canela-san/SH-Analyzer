@@ -7,6 +7,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
 import pyqtgraph as pg  # noqa: E402
+import shiboken6  # noqa: E402
 from pyqtgraph import functions as fn  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QPainter  # noqa: E402
 from sh_analyzer_gui.dados.aparencia_do_traco import AparenciaDoTraco  # noqa: E402
@@ -235,3 +236,13 @@ def test_a_borda_ingreme_da_envoltoria_continua_ligada(grafico, qtbot):
     p = _pixels(grafico, qtbot)
     acesas = p[..., 2] > 150
     assert acesas[:, 20:380].any(axis=0).all()
+
+
+def test_um_traco_destruido_nao_entra_no_orcamento(grafico, qtbot):
+    """Fechar uma vista destrói os traços dela antes de o Python os esquecer."""
+    t = np.arange(20_000) / TAXA
+    fica, sai = (_por(grafico, 5 * np.sin(2 * np.pi * 5 * t), (0.0, 0.7), espessura=3) for _ in range(2))
+    _pixels(grafico, qtbot)
+    grafico.removeItem(sai)
+    shiboken6.delete(sai)
+    assert not fica._passa_do_orcamento() or fica.custo_ms > pincel.ORCAMENTO_MS

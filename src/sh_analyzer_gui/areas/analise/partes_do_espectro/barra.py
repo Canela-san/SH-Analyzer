@@ -156,7 +156,7 @@ class BarraDaVistaDeEspectro:
         self.acao_valores.setToolTip(self.tr("Mostrar a frequência e o nível sob o mouse (V)"))
         self.acao_cursores = QAction(self.tr("Cursores"), self)
         self.acao_cursores.setShortcut(QKeySequence("C"))
-        self.acao_cursores.setToolTip(self.tr("Os cursores A e B, com a distância entre eles (C)"))
+        self.acao_cursores.setToolTip(self.tr("Os cursores C1 e C2, com a distância entre eles (C)"))
         for acao, icone in (
             (self.acao_picos, "marcador"),
             (self.acao_valores, "mira"),

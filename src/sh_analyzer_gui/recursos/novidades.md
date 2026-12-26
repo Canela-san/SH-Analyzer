@@ -1,3 +1,16 @@
+A v1.4.9 é a dos gráficos: o ímã que acha os zeros e os picos da onda, a aparência de cada traço e oito telas de carregamento novas:
+
+- **o ímã (F3):** os cursores e os desenhos se prendem nos zeros e nos picos da fundamental, e não nos cruzamentos da ondulação do chaveamento. Um ciclo medido assim no exemplo erra menos de 1 mHz: a olho, errava 0,34 Hz. No rodapé se escolhe o que ele pega (os ângulos da onda, as amostras, os picos do espectro, as pontas e os centros dos outros desenhos...), e o Ctrl o inverte durante um gesto;
+- **os passos de ângulo (F10):** as linhas e as setas param de 15 em 15 graus, ou no passo que você quiser, com o ângulo ao lado do mouse; e os retângulos, as elipses, os textos e os marcadores agora giram;
+- **C1 e C2 em N ciclos:** a setinha dos cursores os põe em 1, 2, 5, 10 ou 12 ciclos inteiros da rede, e as Medidas dão a frequência com a incerteza e a fase entre os traços;
+- **a aparência de cada traço:** a espessura, o tracejado, a opacidade, os marcadores, os degraus, as hastes, a área até o zero, a envoltória, outra cor acima de um limite, o contorno e o nome na ponta da curva. As figuras, os pacotes de publicação e o PGFPlots saem iguais à tela;
+- **a barra na curva:** um clique num traço abre, ao lado dele, o mais usado: a cor, a espessura, o traço, o desenho e a opacidade;
+- **mais cores:** três paletas (uma segura para o daltonismo), as recentes, o código e um conta-gotas;
+- **a captura inteira sem a falsa modulação:** de longe, uma senoide constante parecia subir e descer. Agora uma faixa clara atrás do traço mostra o mínimo e o máximo do ciclo inteiro;
+- **a cor certa nas telas com escala:** a 150 % e a 200 %, os traços da Análise saíam com metade da cor, e os pontos das amostras, pequenos demais;
+- **mais fluido em tela 4K:** arrastar a captura inteira, com dois traços a 200 %, passou de 20 para menos de 16 ms por quadro;
+- **onze telas de carregamento:** Fasores, Cascata, Relevo, PWM, Trifásica, Fósforo, Harmônicos e Trilhas se juntam às três de antes. Nas Configurações, cada miniatura se move sob o mouse, e a Aleatória sorteia só entre as marcadas.
+
 A v1.4.8 é a dos consertos: os números que saíam errados, a tela de carregamento, os caches de uma versão para a outra e as telas de notebook:
 
 - **o Instrumento com a frequência certa:** com a ondulação do chaveamento em cima do sinal, ele mostrava 59,945 Hz numa rede de 60,0055 Hz. Agora a frequência sai de todos os disparos da tela juntos, e o RMS e a média, de ciclos inteiros: antes, o RMS mudava até 6 % com a escala de tempo;

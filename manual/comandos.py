@@ -20,6 +20,8 @@ PASTA = Path(__file__).resolve().parent
 PAGINA = PASTA / "paginas" / "comandos.md"
 
 SECAO_DE_CADA_ACAO = {
+    "ima": "ima",
+    "angulo": "ima",
     "desfazer": "janela",
     "refazer": "janela",
     "historico": "janela",

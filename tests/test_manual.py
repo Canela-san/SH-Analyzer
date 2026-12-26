@@ -122,7 +122,7 @@ def test_a_navegacao_e_numerada(montado):
     for numero, (titulo, _) in enumerate(montar.CAPITULOS, 1):
         assert f'"{numero}. {titulo}"' in navegacao
     assert '"3.1 Abrir capturas e pacotes": guia/abrir.md' in navegacao
-    assert '"4.2 O espectro": guia/espectro.md' in navegacao
+    assert '"4.4 O espectro": guia/espectro.md' in navegacao
     for pagina in __import__("re").findall(r": ([\w/.-]+\.md)$", navegacao, __import__("re").M):
         assert (docs / pagina).is_file(), pagina
 

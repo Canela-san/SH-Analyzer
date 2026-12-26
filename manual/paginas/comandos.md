@@ -64,18 +64,20 @@ estes atalhos dentro do aplicativo. No macOS, a tecla ++cmd++ faz o papel do ++c
 | Comando | Atalho | Explicado em |
 |---|---|---|
 | Remover os traços selecionados | ++del++ | [4.1 A vista de tempo](guia/tempo.md) |
-| Abrir o espectro da vista | ++ctrl+e++ | [4.2 O espectro](guia/espectro.md) |
-| Medir os tons… |  | [4.3 Medir os tons](guia/tons.md) |
-| Abrir as bandas IEC da vista | ++ctrl+shift+b++ | [4.4 As bandas IEC](guia/bandas.md) |
-| Abrir o espectrograma da vista | ++ctrl+shift+e++ | [4.5 O espectrograma](guia/espectrograma.md) |
-| Abrir os harmônicos da vista | ++ctrl+shift+h++ | [4.6 Os harmônicos](guia/harmonicos.md) |
-| Abrir o XY e a potência da vista |  | [4.7 O XY e a potência](guia/xy.md) |
-| Abrir o histograma e as estatísticas da vista |  | [4.8 O histograma e as estatísticas](guia/histograma.md) |
-| Abrir os eventos da vista |  | [4.9 Os eventos](guia/eventos.md) |
-| Abrir a qualidade de energia da vista |  | [4.10 A qualidade de energia](guia/qualidade.md) |
-| Abrir a transferência entre dois traços |  | [4.11 A transferência](guia/transferencia.md) |
-| Abrir as métricas de bancada da vista |  | [4.12 As métricas de bancada](guia/metricas.md) |
-| Assistente de aliasing… |  | [4.13 O assistente de aliasing](guia/aliasing.md) |
+| Passos de ângulo | ++f10++ | [4.3 O ímã e os ângulos](guia/ima.md) |
+| Ímã | ++f3++ | [4.3 O ímã e os ângulos](guia/ima.md) |
+| Abrir o espectro da vista | ++ctrl+e++ | [4.4 O espectro](guia/espectro.md) |
+| Medir os tons… |  | [4.5 Medir os tons](guia/tons.md) |
+| Abrir as bandas IEC da vista | ++ctrl+shift+b++ | [4.6 As bandas IEC](guia/bandas.md) |
+| Abrir o espectrograma da vista | ++ctrl+shift+e++ | [4.7 O espectrograma](guia/espectrograma.md) |
+| Abrir os harmônicos da vista | ++ctrl+shift+h++ | [4.8 Os harmônicos](guia/harmonicos.md) |
+| Abrir o XY e a potência da vista |  | [4.9 O XY e a potência](guia/xy.md) |
+| Abrir o histograma e as estatísticas da vista |  | [4.10 O histograma e as estatísticas](guia/histograma.md) |
+| Abrir os eventos da vista |  | [4.11 Os eventos](guia/eventos.md) |
+| Abrir a qualidade de energia da vista |  | [4.12 A qualidade de energia](guia/qualidade.md) |
+| Abrir a transferência entre dois traços |  | [4.13 A transferência](guia/transferencia.md) |
+| Abrir as métricas de bancada da vista |  | [4.14 As métricas de bancada](guia/metricas.md) |
+| Assistente de aliasing… |  | [4.15 O assistente de aliasing](guia/aliasing.md) |
 
 ## 5. Anotar, documentar e publicar
 
@@ -150,6 +152,9 @@ Os gestos e os atalhos que valem dentro de um gráfico, nas Figuras, no caderno 
 | Os valores sob o mouse | V |
 | Selecionar um traço | Clique perto dele, ou no chip |
 | Somar à seleção | Ctrl + clique |
+| Levar o cursor ativo ao ponto do ímã ao lado | Alt + Setas (para os lados) |
+| Inverter o ímã durante um gesto; o próximo ponto | Ctrl; Tab |
+| Outro passo de ângulo | Roda em cima da chave do ângulo, no rodapé |
 | Ligar os cursores; mover o ativo | C; setas (Shift: 10 amostras); Esc solta e as setas andam o gráfico |
 | Plotar um canal | Duplo clique no canal, no painel do projeto |
 | Abrir a barra de anotação (as formas, os textos, a caneta) | A |

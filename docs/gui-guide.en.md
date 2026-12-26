@@ -16,7 +16,7 @@ The first time, the **Getting started** card goes from nothing to the first meas
    voltage on channel 1, with the supraharmonics of a photovoltaic inverter (16 kHz), LED drivers (~40 kHz) and a
    power-line communication (72 kHz).
 2. **Plot the voltage.** Channel 1 goes to a time view.
-3. **Measure with the cursors.** C turns on cursors A and B; the **Measurements** table (at the bottom) shows the
+3. **Measure with the cursors.** C turns on cursors C1 and C2; the **Measurements** table (at the bottom) shows the
    instants, the Δt, and the RMS, the mean and the extremes of each trace between them.
 4. **Open the spectrum** (Ctrl+E) of the view, and look for the supraharmonics.
 5. **Try the acquisition** with the simulated board, in the **Acquisition** area.
@@ -163,7 +163,7 @@ icon:
 | Box zoom | Z | The next drag draws the box; Esc disarms. |
 | Grid | G | The reading grid: off (on opening); the first G turns on the horizontal lines (the major and the minor ones, dashed); the second, the vertical ones too (on the log frequency, the minor ones are 2 to 9 in each decade); the third turns it off. The small arrow beside it chooses the state. It goes into the project, and the figure made from the view inherits it. |
 | Values | V | The number under the mouse on each curve (in the time view, the minimum and the maximum of the column; up close, the sample), on the image and on the bars. |
-| Cursors | C | Cursors A and B. |
+| Cursors | C | Cursors C1 and C2. In the time view, the small arrow next to it puts them 1, 2, 5, 10 or 12 mains cycles apart, or as many as you want ([Measuring cycles](#tempo)). |
 | Annotate | A | The annotation bar. |
 | Edit the data | E | In the time view: selects a section and keeps only it ([Crop](#recortar)). |
 
@@ -192,15 +192,75 @@ drag the `.zip`. Nothing is sent by itself. If a graph draws wrong, Ctrl+Shift+F
 ## The time view {#tempo}
 
 The waveform of each trace, drawn from the capture pyramid (navigation is immediate, even on hour-long captures: the
-drawing shows the minimum and the maximum of each pixel, without losing a peak). The mouse wheel zooms (over an axis,
+drawing shows the minimum and the maximum of each pixel, without losing a peak). From afar, when each pixel covers only part
+of a mains cycle, a light band behind the trace shows the minimum and the maximum of the whole cycle: without it, a sine of
+constant amplitude would seem to rise and fall. The mouse wheel zooms (over an axis,
 only on it; with Shift, it moves in time), dragging pans, Z does the box zoom, F fits everything and Backspace goes
 back to the previous zoom; Alt and dragging a trace shifts it in time. Traces can have their own scales, separate or
 overlaid bands and axes linked between views.
 
-**The cursors** (C) mark A and B: the Measurements show the instants, the Δt, the 1/Δt and, for each trace, the values
+**The cursors** (C) mark C1 and C2: the Measurements show the instants, the Δt, the 1/Δt and, for each trace, the values
 between them. The arrows move the cursors (Shift: ten steps); Esc releases the cursor, and the arrows move the graph
 again. The analyses linked to this view use the whole capture, the visible window or the stretch between the cursors
 (the "Capture / Window / Cursors" selector of each one).
+
+**Measuring cycles:** the small arrow next to the cursors button has "C1 and C2 over 1 cycle", "2", "5", "10" and "12 cycles"
+(10 cycles at 50 Hz and 12 at 60 Hz are the 200 ms window of the standards), and **Another number of cycles…**. C1 goes to a
+rising zero of the fundamental, and C2 to the same zero that many cycles later. The Measurements show the resulting frequency,
+with its uncertainty, and the **phase** of every other trace relative to the first one (negative: lagging). The more cycles,
+the smaller the uncertainty of the frequency.
+
+## The appearance of the traces {#aparencia}
+
+Each trace has its own color, width and drawing. They stay in the project, and the figures, the publication packages and the
+PGFPlots output look the same as the screen.
+
+**A click on the curve** opens a small bar next to it: the color, the width, the line style, the drawing and the opacity. Its
+last button leads to the inspector, where everything is. Zooming, Esc and a click elsewhere close it. If you do not want it,
+turn off **Bar when clicking a curve** in Settings → Appearance.
+
+**In the inspector**, with the trace selected:
+
+- **Color:** the ones from the theme (which change with light and dark) and, in **Other colors**, three palettes (one of them
+  color-blind safe), the recent ones, the code (`#1e88e5`) and the **eyedropper**, which picks the color of a point in the window;
+- **Width** (1 to 8 px), **line style** (solid, dashed, dotted, dash-dot, long dash or a custom pattern) and **opacity**. The
+  dashes move with the signal when the graph moves;
+- **Drawing:** the line, the steps (the value of each sample held until the next), points only, the line with points, the
+  stems, the area down to zero and the envelope;
+- **Marker** of the samples: the shape, the size and the space between them;
+- **Another color above a limit:** whatever exceeds the value changes color (and, if you want, also below the same negative value);
+- **Outline**, which tells overlapping traces apart; **the name at the end of the curve**; and the **order** (behind or in front
+  of the others);
+- **Back to the plain trace** undoes all of this, except the color.
+
+With several traces selected, the change applies to all of them. Each change is one undo step. While the graph moves, a trace
+that is heavy to paint appears thin, and the full drawing comes back when it stops.
+
+## The magnet and the angles {#ima}
+
+The **magnet** snaps the cursors and the drawings to the points of the wave that matter: the zeros and the peaks. **Magnet**
+(F3) turns it on and off, and its switch is in the footer of the window, next to the one for **Angle steps** (F10). When it is
+on, the mark and the name of a nearby point appear ("zero of the fundamental ↑"), and the cursor goes there.
+
+- **The zero and the peak are those of the fundamental**, not of the raw signal: the switching ripple crosses zero many times
+  per cycle, and the fundamental, twice. One cycle measured this way on the example is off by less than 1 mHz. A right click on
+  the switch (or its small arrow) chooses another reference: a harmonic, the signal filtered up to a frequency or the signal as
+  it is;
+- **the other points** of the time view: the angles of the wave (every 30 degrees, or another step), the signal peaks, the
+  samples, the crossing of two traces or of a level, and the start and end of events. In the spectrum: the peaks, the multiples
+  of the fundamental and the center of the 200 Hz bands;
+- **the points of the drawings:** the ends, corners and midpoints, the centers and quadrants, the intersections, the
+  perpendicular and the tangent, and the nearest point;
+- **the radius** says from how many pixels it pulls.
+
+**During a gesture,** Ctrl inverts the magnet (releases it if it is on; turns it on if not), and Tab goes to the next point
+nearby. Alt and the arrows take the active cursor to the point beside it. When the view has no zeros (fewer than 3 cycles, too
+long a span, a signal without the mains), the switch shows a warning, and its sheet says why.
+
+**The angle steps:** lines and arrows stop at multiples of 15 degrees, and the angle appears next to the mouse. The step is
+chosen on the switch (the mouse wheel over it also changes it), and the angle can count from the previous line. Shift locks to
+the horizontal and the vertical. The angle is the one on screen: a line at 30° changes slope when the zoom changes. Rectangles,
+ellipses, texts and markers **rotate** by the top handle, in the same steps, or through **Rotation**, on the right click.
 
 ## Annotations: the graph as a notebook {#anotacoes}
 
@@ -235,9 +295,8 @@ undo step.
 Right-clicking the graph also puts each type there and, near an annotation, changes its style; and it takes to the
 notebook a reference to the point, to the stretch between the cursors, to the visible window or to the annotation.
 
-**The target that snaps to the data:** with Ctrl, the arrow tip and the marker snap to the nearest sample of the trace
-(in the spectrum, to the peak). The crosshair button, on the annotation bar, keeps snapping always on, and then Ctrl
-releases it.
+**On the points of the wave:** the magnet button, on the annotation bar, is the same as the one in the footer (F3). With it, the
+arrow tip, the marker and the corners snap to the zeros, the peaks and the other drawings ([The magnet and the angles](#ima)).
 
 **The annotation list** (the **Annotations** tab of the bottom panel) shows those of the view in front, by group,
 with the type, the text and where they are. Clicking takes the graph to the annotation; the box shows or hides it
@@ -910,9 +969,9 @@ NVDA, by a person, **has not been done yet**. If something is read wrong, report
 ## Settings {#configuracoes}
 
 Each page groups the options in cards, with the explanation of each one beside it; the page scrolls when it does not
-fit. The theme, the **loading screen** (the animation while the application loads, at startup: **Spectrum**, the
-default, **Cycle**, **Lissajous**, **Random**, one of them drawn at each startup, or **None**; **View** shows each
-one; the window appears ready), the **accent color** (that of the selection, the focus and the main buttons), the **contrast** (high: the
+fit. The theme, the **loading screen** (the animation while the application loads, at startup: eleven designs, in a grid of
+thumbnails that move under the mouse, **Random**, which draws among the ones ticked in the grid, or **None**; **View** shows the
+chosen one at the right size; the window appears ready), the **accent color** (that of the selection, the focus and the main buttons), the **contrast** (high: the
 pure background, the text and the borders strongly marked), the **density** (compact puts more rows in the tree and in
 the tables), the interface **scale** (90 to 150 %, also through Ctrl+= and Ctrl+−; applies on reopening; on Windows, over the size the
 interface has on Linux on the same screen, or over the Windows scale with **Follow the Windows scale**), the

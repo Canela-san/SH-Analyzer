@@ -165,7 +165,7 @@ class VistaLigada(VistaBase, QWidget):
         self.acao_cursores.setCheckable(True)
         self.acao_cursores.setShortcut(QKeySequence("C"))
         self.acao_cursores.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-        self.acao_cursores.setToolTip(self.tr("Os cursores A e B, com a distância entre eles (C)"))
+        self.acao_cursores.setToolTip(self.tr("Os cursores C1 e C2, com a distância entre eles (C)"))
         IconeDoTema(self.acao_cursores, "cursores", papel_ligado="acento")
         self.addAction(self.acao_cursores)
         self.cursores = CursoresDaVista(parent=self)

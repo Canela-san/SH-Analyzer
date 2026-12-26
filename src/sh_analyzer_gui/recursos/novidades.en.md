@@ -1,3 +1,16 @@
+v1.4.9 is the one with the graphs: the magnet that finds the zeros and peaks of the wave, the appearance of each trace and eight new loading screens:
+
+- **the magnet (F3):** the cursors and the drawings snap to the zeros and peaks of the fundamental, not to the crossings of the switching ripple. One cycle measured this way on the example is off by less than 1 mHz: by eye, it was off by 0.34 Hz. The footer chooses what it catches (the angles of the wave, the samples, the spectrum peaks, the ends and centers of the other drawings...), and Ctrl inverts it during a gesture;
+- **the angle steps (F10):** lines and arrows stop every 15 degrees, or at the step you want, with the angle next to the mouse; and rectangles, ellipses, texts and markers now rotate;
+- **C1 and C2 over N cycles:** the small arrow of the cursors puts them 1, 2, 5, 10 or 12 whole mains cycles apart, and the Measurements give the frequency with its uncertainty and the phase between the traces;
+- **the appearance of each trace:** the width, the dashes, the opacity, the markers, the steps, the stems, the area down to zero, the envelope, another color above a limit, the outline and the name at the end of the curve. The figures, the publication packages and the PGFPlots output look the same as the screen;
+- **the bar on the curve:** a click on a trace opens, next to it, what is used the most: the color, the width, the line style, the drawing and the opacity;
+- **more colors:** three palettes (one of them color-blind safe), the recent ones, the code and an eyedropper;
+- **the whole capture without the false modulation:** from afar, a constant sine seemed to rise and fall. Now a light band behind the trace shows the minimum and the maximum of the whole cycle;
+- **the right color on scaled screens:** at 150 % and 200 %, the traces in the Analysis came out at half their color, and the sample points were too small;
+- **smoother on a 4K screen:** dragging the whole capture, with two traces at 200 %, went from 20 to under 16 ms per frame;
+- **eleven loading screens:** Phasors, Waterfall, Relief, PWM, Three-phase, Phosphor, Harmonics and Circuit traces join the three from before. In the Settings, each thumbnail moves under the mouse, and Random draws only among the ticked ones.
+
 v1.4.8 is the one with the fixes: the numbers that came out wrong, the loading screen, the caches from one version to the next and laptop screens:
 
 - **the Instrument with the right frequency:** with switching ripple on top of the signal, it showed 59.945 Hz on a 60.0055 Hz grid. The frequency now comes from all the triggers on screen together, and the RMS and the mean, from whole cycles: before, the RMS changed by up to 6 % with the time scale;

@@ -21,19 +21,18 @@ Para conferir o que baixou, as somas SHA-256 de cada arquivo estão no `SHA256SU
 
 ## O que há de novo
 
-A v1.4.8 é a dos consertos: os números que saíam errados, a tela de carregamento, os caches de uma versão para a outra e as telas de notebook:
+A v1.4.9 é a dos gráficos: o ímã que acha os zeros e os picos da onda, a aparência de cada traço e oito telas de carregamento novas:
 
-- **o Instrumento com a frequência certa:** com a ondulação do chaveamento em cima do sinal, ele mostrava 59,945 Hz numa rede de 60,0055 Hz. Agora a frequência sai de todos os disparos da tela juntos, e o RMS e a média, de ciclos inteiros: antes, o RMS mudava até 6 % com a escala de tempo;
-- **a potência só onde há potência:** o XY calculava uma "potência" até de uma corrente com ela mesma. Agora ele abre com a tensão num eixo e a corrente no outro, e diz por que não calcula quando falta uma das duas;
-- **os picos do espectro no nível certo:** um tom entre duas raias da FFT era marcado até 2,7 dB abaixo do valor dele na janela retangular, e até 0,3 dB acima na Hann. Agora a marca usa a forma da janela e acerta o nível e a frequência;
-- **o salto de fase das Métricas:** um sinal contínuo era acusado de ter um salto de 10 amostras. Agora o cartão só mostra o que dá para medir;
-- **poucos ciclos nos harmônicos:** com menos de 5 ciclos na tela, a fundamental pode errar perto de 2 %, e agora a vista avisa;
-- **a tela de carregamento no lugar:** no Pop!_OS, com o COSMIC, ela aparecia com o contorno de janela ativa e às vezes fora do centro. Agora aparece sem o contorno e no centro do monitor, também quando o programa foi fechado maximizado;
-- **cada versão refaz os seus caches:** um traço filtrado, o exemplo ou uma demonstração feitos por uma versão antiga não são mais usados pela nova, que apaga os restos na primeira abertura;
-- **atualizado com ele aberto:** se o sistema troca o programa durante o uso, o botão amarelo passa a "Reabrir" e volta ao mesmo projeto. Antes, a primeira figura depois da troca dava erro;
-- **a figura na hora do clique:** a folha aparece logo, no tamanho da página, e a primeira figura sai em cerca de meio segundo. Antes, a área ficava vazia por até 3,4 s;
-- **telas de notebook:** nas larguras de 1 280 a 1 536 pixels, nenhum painel cobre o outro e nenhum texto sai cortado: as tabelas usam a largura do texto, e os botões se dobram em duas linhas;
-- **os números escritos do mesmo jeito:** o sinal de menos, os milhares e as casas decimais iguais em toda tela.
+- **o ímã (F3):** os cursores e os desenhos se prendem nos zeros e nos picos da fundamental, e não nos cruzamentos da ondulação do chaveamento. Um ciclo medido assim no exemplo erra menos de 1 mHz: a olho, errava 0,34 Hz. No rodapé se escolhe o que ele pega (os ângulos da onda, as amostras, os picos do espectro, as pontas e os centros dos outros desenhos...), e o Ctrl o inverte durante um gesto;
+- **os passos de ângulo (F10):** as linhas e as setas param de 15 em 15 graus, ou no passo que você quiser, com o ângulo ao lado do mouse; e os retângulos, as elipses, os textos e os marcadores agora giram;
+- **C1 e C2 em N ciclos:** a setinha dos cursores os põe em 1, 2, 5, 10 ou 12 ciclos inteiros da rede, e as Medidas dão a frequência com a incerteza e a fase entre os traços;
+- **a aparência de cada traço:** a espessura, o tracejado, a opacidade, os marcadores, os degraus, as hastes, a área até o zero, a envoltória, outra cor acima de um limite, o contorno e o nome na ponta da curva. As figuras, os pacotes de publicação e o PGFPlots saem iguais à tela;
+- **a barra na curva:** um clique num traço abre, ao lado dele, o mais usado: a cor, a espessura, o traço, o desenho e a opacidade;
+- **mais cores:** três paletas (uma segura para o daltonismo), as recentes, o código e um conta-gotas;
+- **a captura inteira sem a falsa modulação:** de longe, uma senoide constante parecia subir e descer. Agora uma faixa clara atrás do traço mostra o mínimo e o máximo do ciclo inteiro;
+- **a cor certa nas telas com escala:** a 150 % e a 200 %, os traços da Análise saíam com metade da cor, e os pontos das amostras, pequenos demais;
+- **mais fluido em tela 4K:** arrastar a captura inteira, com dois traços a 200 %, passou de 20 para menos de 16 ms por quadro;
+- **onze telas de carregamento:** Fasores, Cascata, Relevo, PWM, Trifásica, Fósforo, Harmônicos e Trilhas se juntam às três de antes. Nas Configurações, cada miniatura se move sob o mouse, e a Aleatória sorteia só entre as marcadas.
 
 Os projetos continuam no formato 9, o da v1.0.
 
