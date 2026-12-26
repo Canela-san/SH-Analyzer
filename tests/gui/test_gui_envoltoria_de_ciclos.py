@@ -185,3 +185,21 @@ def test_numa_tela_com_escala_o_arrasto_caro_usa_colunas_largas(vista, qtbot, mo
     assert item.ciclos[3] == pytest.approx(faixa, rel=0.02) and item.custo_ms == 99.0  # o do desenho inteiro
     item._voltou_a_parar()
     assert item._passo == 1 and len(item.consulta) == pytest.approx(inteiras, abs=2)
+
+
+@pytest.mark.parametrize("da_cor, do_pintor, jeito", [(1, 1, "_linhas"), (0.4, 1, "_mascara"), (1, 0.4, "_mascara")])
+def test_as_colunas_largas_translucidas_vao_pela_mascara(qapp, monkeypatch, da_cor, do_pintor, jeito):
+    """Com um quinto da área preenchida, os retângulos opacos ganham da máscara, e os translúcidos custam mais que ela."""
+    usados: list[str] = []
+    for nome in ("_linhas", "_mascara"):
+        monkeypatch.setattr(colunas, nome, lambda *_a, n=nome: usados.append(n))
+    x, sobe = np.arange(200) * 3.0, np.arange(200) % 2 == 0
+    alto, baixo = np.where(sobe, 0.0, 240.0), np.where(sobe, 60.0, 300.0)
+    imagem = QImage(600, 300, QImage.Format.Format_RGB32)
+    cor = QColor("#7dd3fc")
+    cor.setAlphaF(da_cor)
+    p = QPainter(imagem)
+    p.setOpacity(do_pintor)
+    assert colunas.pintar_as_colunas(p, x, alto, baixo, cor, 3)
+    p.end()
+    assert usados == [jeito]

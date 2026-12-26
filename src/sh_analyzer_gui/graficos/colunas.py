@@ -25,6 +25,9 @@ DEGRAUS_POR_PIXEL = 0.04
 """O polígono compensa enquanto o sobe e desce do contorno não passa disto da área das colunas."""
 PREENCHIDO = 0.12
 """A máscara compensa quando as colunas pintam mais do que esta parte da área que ela cobre."""
+PREENCHIDO_EM_RETANGULOS = 0.35
+"""O mesmo para as colunas largas e opacas: os retângulos preenchem três vezes mais depressa que as linhas de um pixel (e
+que os retângulos translúcidos)."""
 FORA = 1 << 14
 """O que passa muito da tela é cortado: os números do rasterizador do Qt não vão além."""
 LINHAS_POR_VEZ = 64
@@ -161,7 +164,9 @@ def pintar_as_colunas(
     if visivel.isEmpty():
         return True
     alturas = np.clip(base, visivel.top(), visivel.bottom() + 1) - np.clip(topo, visivel.top(), visivel.bottom() + 1)
-    if alturas.sum() > PREENCHIDO * visivel.width() * visivel.height():
+    opaca = cor.alpha() == 255 and p.opacity() >= 1
+    limite = PREENCHIDO_EM_RETANGULOS if passo > 1 and opaca else PREENCHIDO
+    if alturas.sum() * passo > limite * visivel.width() * visivel.height():
         _mascara(p, coluna, topo, base, cor, visivel, passo)
     else:
         _linhas(p, coluna, topo, base, cor, passo)
