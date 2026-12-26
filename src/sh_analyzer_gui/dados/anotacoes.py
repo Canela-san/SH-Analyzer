@@ -64,6 +64,8 @@ COM_FIM = {"seta", "linha", "regiao", "cota", "retangulo", "elipse", "medida"}
 COM_Y1 = {"seta", "linha", "retangulo", "elipse"}
 """Os tipos que têm ``y1`` (sem ele, na altura de ``y0``)."""
 FORMAS = ("retangulo", "elipse")
+GIRAM = ("texto", "marcador") + FORMAS
+"""Os tipos que têm o giro."""
 COTAS = ("cota", "medida")
 """Os tipos desenhados como a cota (as duas pontas na altura de ``y0``, o texto em cima)."""
 MEDIDAS = {
@@ -150,6 +152,7 @@ class Anotacao:
     grupo: str = ""
     medida: str = ""
     do_traco: str = ""
+    giro: float = 0.0  # em graus, no sentido anti-horário, como se vê na tela (e no papel)
 
     def __post_init__(self):
         definir = object.__setattr__
@@ -235,6 +238,12 @@ class Anotacao:
         if fonte and not FONTE_MINIMA <= fonte <= FONTE_MAXIMA:
             raise AnotacaoInvalida(f"o tamanho da fonte vai de {FONTE_MINIMA:g} a {FONTE_MAXIMA:g} pt (0: o do tema)")
         definir(self, "fonte", fonte)
+        giro = math.remainder(_numero(self.giro, "o giro"), 360.0)
+        if giro and self.tipo not in GIRAM:
+            raise AnotacaoInvalida(
+                f"só as formas, os textos e os marcadores têm o giro (a {TIPOS[self.tipo].lower()} não)"
+            )
+        definir(self, "giro", giro + 0.0)
         definir(self, "opacidade", _fracao(self.opacidade, "a opacidade", 0.05))
         definir(self, "opacidade_do_fundo", _fracao(self.opacidade_do_fundo, "a opacidade do fundo"))
         _escolha(self.traco, TRACOS, "o traço")

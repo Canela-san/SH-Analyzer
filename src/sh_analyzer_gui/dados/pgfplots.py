@@ -336,10 +336,11 @@ class _Escritor:
         marcador = linha.get_marker()
         indices = self._marcadores(linha, ax, x, y) if marcador not in ("None", "none", "", " ", None) else None
         if indices is not None and len(indices):
+            giro = getattr(linha, "_sh_giro_da_marca", 0.0)
             estilo += [
                 f"mark={_MARCADORES.get(str(marcador), '*')}",
                 f"mark size={linha.get_markersize() / 2:.3g}pt",
-                "mark options={solid}",
+                f"mark options={{solid, rotate={giro:.4g}}}" if giro else "mark options={solid}",
             ]
             if len(indices) < len(x):
                 estilo.append(f"mark indices={{{','.join(str(i + 1) for i in indices)}}}")
@@ -440,6 +441,8 @@ class _Escritor:
             return
         ha, va = texto.get_horizontalalignment(), texto.get_verticalalignment()
         cor = _cor(texto.get_color())
+        giro = texto.get_rotation()
+        girado = f", rotate={giro:.4g}" if giro else ""
         if isinstance(texto, Annotation):
             alvo = self._lugar(texto.xy, texto.xycoords, ax)
             if alvo is None:
@@ -455,11 +458,12 @@ class _Escritor:
                 dx, dy = texto.xyann
                 self.linhas.append(
                     f"\\node[anchor={_ancora(ha, va)}, text={cor}, xshift={dx:.3g}pt, "
-                    f"yshift={dy:.3g}pt, inner sep=1pt] at {alvo} {{{self.t(texto.get_text())}}};"
+                    f"yshift={dy:.3g}pt, inner sep=1pt{girado}] at {alvo} {{{self.t(texto.get_text())}}};"
                 )
                 return
             self.linhas.append(
-                f"\\node[anchor={_ancora(ha, va)}, text={cor}, inner sep=1pt] at {alvo} {{{self.t(texto.get_text())}}};"
+                f"\\node[anchor={_ancora(ha, va)}, text={cor}, inner sep=1pt{girado}] at {alvo} "
+                f"{{{self.t(texto.get_text())}}};"
             )
             return
         lugar = self._lugar(

@@ -246,8 +246,8 @@ class ImaDaVista(QObject):
         marca.mostrar(pego.x, y, pego.simbolo, texto, QPointF(pego.x_px, y_px), retangulo)
         curva = self.fonte.curva(caixa, pego)
         if curva is not None:
-            self._curva = self._na_caixa(caixa, self._curva, CurvaDeReferencia)
-            self._curva.mostrar(*curva)
+            desenho = self._curva = self._na_caixa(caixa, self._curva, CurvaDeReferencia)
+            desenho.mostrar(*curva)
         elif self._curva is not None and isValid(self._curva):
             self._curva.esconder()
 

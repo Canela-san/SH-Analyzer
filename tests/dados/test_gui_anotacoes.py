@@ -305,3 +305,29 @@ def test_os_tipos_novos_na_figura_e_no_pacote(tmp_path, monkeypatch):
     resultado = _refazer(pasta)
     assert resultado.returncode == 0, resultado.stderr
     assert "os mesmos pixels da figura.png" in resultado.stdout
+
+
+def test_o_giro_e_o_do_papel_e_o_pacote_o_refaz(tmp_path, monkeypatch):
+    """O retângulo, a elipse, o texto e o marcador girados: na página, o ângulo é o que se vê (o eixo tem escalas
+    próprias), e o ``dados.h5`` refaz os mesmos pixels."""
+    giradas = (
+        Anotacao("r", "retangulo", 0.1, -200.0, 0.3, 100.0, "caixa", preenchimento="#22c55e", giro=30.0),
+        Anotacao("e", "elipse", 0.35, 100.0, 0.45, 500.0, giro=-45.0),
+        Anotacao("t", "texto", 0.05, 300.0, texto="girado", giro=90.0),
+        Anotacao("m", "marcador", 0.25, 500.0, forma="quadrado", giro=20.0),
+    )
+    monkeypatch.setitem(CASOS, "girada", lambda: (_figura(), _com(*giradas), Dados(100_000)))
+    figura, vistas, dados = CASOS["girada"]()
+    pagina = dd.desenhar(figura, vistas, dados, dpi=100)
+    eixo = next(e for e in pagina.mpl.axes if any(getattr(x, "_sh_anotacao", "") == "r" for x in e.lines))
+    (borda,) = [x for x in eixo.lines if getattr(x, "_sh_anotacao", "") == "r"]
+    cantos = eixo.transData.transform(np.column_stack(borda.get_data()))
+    base, lado = cantos[1] - cantos[0], cantos[2] - cantos[1]
+    assert np.degrees(np.arctan2(base[1], base[0])) == pytest.approx(30.0)
+    assert base @ lado == pytest.approx(0.0, abs=1e-6)  # continua um retângulo no papel
+    (texto,) = [x for x in eixo.texts if x.get_text() == "girado"]
+    assert texto.get_rotation() == 90.0
+    _figura_, pasta, _nomes = _empacotar(tmp_path, "girada")
+    resultado = _refazer(pasta)
+    assert resultado.returncode == 0, resultado.stderr
+    assert np.array_equal(_rgb(pasta / "figura.png"), _rgb(pasta / "figura_refeita.png"))

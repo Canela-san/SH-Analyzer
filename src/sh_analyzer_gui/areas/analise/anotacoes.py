@@ -37,8 +37,9 @@ from PySide6.QtGui import QAction, QColor, QGuiApplication, QKeySequence, QTextO
 from PySide6.QtWidgets import QColorDialog, QInputDialog, QLineEdit, QMenu, QPlainTextEdit, QWidget
 from shiboken6 import isValid
 
-from ...componentes.numeros import decimal
+from ...componentes.numeros import decimal, formatar_si
 from ...dados.anotacoes import (
+    GIRAM,
     MARCAS,
     MEDIDAS,
     PONTAS,
@@ -89,6 +90,7 @@ CORES_RAPIDAS = {
 ESPESSURAS = (0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0)
 FONTES = (8.0, 9.0, 10.0, 12.0, 14.0, 16.0, 20.0, 24.0, 32.0, 40.0, 48.0)
 OPACIDADES = (1.0, 0.75, 0.5, 0.25)
+GIROS = (0.0, 15.0, 30.0, 45.0, 60.0, 90.0, 180.0, -90.0, -45.0)
 ESTILO_PADRAO = {
     "cor": "",
     "espessura": 0.0,
@@ -130,6 +132,10 @@ def copia_da_area_de_transferencia() -> dict | None:
 
 def _identidade(v: float) -> float:
     return v
+
+
+def _graus(graus: float) -> str:
+    return decimal(f"{graus:.1f}".removesuffix(".0") + "°")
 
 
 class EditorNaTela(QPlainTextEdit):
@@ -228,6 +234,7 @@ class AnotacoesDaVista(QObject):
         self.log = log or (lambda: False)
         self.unidade_da_faixa = unidade_da_faixa
         self.pedir_texto = self._pedir_texto  # os testes trocam (o diálogo do sistema)
+        self.pedir_angulo = self._pedir_angulo
         self.ima: ImaDaVista | None = None  # o da vista: onde as pontas, os cantos e os textos se prendem
         # A anotação de medida (só no tempo): o valor de cada uma (a vista lê o trecho do traço) e os traços que
         # uma medida nova pode medir em cada faixa. Sem eles, o menu não oferece a medida.
@@ -341,6 +348,14 @@ class AnotacoesDaVista(QObject):
         if a.tipo == "texto" and not a.texto:
             return TIPOS["texto"]
         return a.texto
+
+    def texto_da_direcao(self, graus: float, dx: float, dy: float, faixa: int) -> str:
+        """A etiqueta de uma linha que se desenha: "30° · Δt 10,5 ms · Δy 2,0 A"."""
+        delta = f"Δf {formatar_si(dx, 'Hz', 4)}" if self.frequencia else f"Δt {formatar_si(dx, 's', 4)}"
+        return f"{_graus(graus)} · {delta} · Δy {formatar_si(dy, self.unidade_da_faixa(faixa), 3)}"
+
+    def texto_do_giro(self, graus: float) -> str:
+        return _graus(graus)
 
     def novo_id(self) -> str:
         return novo_id()
@@ -1005,8 +1020,23 @@ class AnotacoesDaVista(QObject):
             opcoes(self.tr("Ponta"), "ponta", traduzidas(PONTAS))
         if alvo.tipo == "marcador":
             opcoes(self.tr("Forma"), "forma", traduzidas(MARCAS))
+        if alvo.tipo in GIRAM:
+            submenu = opcoes(self.tr("Giro"), "giro", [(_graus(g), g) for g in GIROS])
+            submenu.addAction(self.tr("Outro ângulo…"), lambda: self._outro_giro(alvo, no_alvo))
         self._submenus = getattr(self, "_submenus", [])[-8:] + [menu]  # vivo enquanto o menu vive
         return menu
+
+    def _outro_giro(self, alvo: Anotacao, no_alvo: Callable[..., None]) -> None:
+        graus = self.pedir_angulo(alvo.giro)
+        if graus is not None:
+            no_alvo(giro=graus)
+
+    def _pedir_angulo(self, atual: float) -> float | None:
+        titulo, rotulo_ = self.tr("Giro"), self.tr("O ângulo, em graus (no sentido anti-horário):")
+        dono = self.parent()
+        dono = dono if isinstance(dono, QWidget) else None
+        graus, aceito = QInputDialog.getDouble(dono, titulo, rotulo_, atual, -180.0, 180.0, 1)
+        return graus if aceito else None
 
     def _menu_da_medida(self, alvo: Anotacao, dono) -> QMenu:
         """O que medir numa anotação de medida (e de que traço, se a faixa tem mais de um)."""

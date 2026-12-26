@@ -77,6 +77,34 @@ def _anotar(
             artista._sh_anotacao = a.id
 
 
+def _girar_a_marca(linha, giro: float) -> None:
+    from matplotlib.markers import MarkerStyle
+
+    linha._sh_giro_da_marca = giro  # o pacote e o PGFPlots leem daqui
+    linha.set_marker(MarkerStyle(linha.get_marker()).rotated(deg=giro))
+
+
+def girar_as_formas(mpl) -> None:
+    """O giro dos retângulos e das elipses, com o leiaute já pronto: o ângulo é o do papel, e ele depende do tamanho que o
+    eixo ficou. Os pontos giram em volta do centro da forma e voltam às unidades do eixo."""
+    for eixo in mpl.axes:
+        for artista in (*eixo.lines, *eixo.patches):
+            giro = getattr(artista, "_sh_giro", 0.0)
+            if not giro:
+                continue
+            artista._sh_giro = 0.0
+            e_linha = hasattr(artista, "get_xdata")
+            pontos = np.column_stack(artista.get_data()) if e_linha else artista.get_xy()
+            tela = eixo.transData.transform(pontos)
+            centro = (tela.min(axis=0) + tela.max(axis=0)) / 2
+            c, s = np.cos(np.radians(giro)), np.sin(np.radians(giro))
+            girados = eixo.transData.inverted().transform((tela - centro) @ np.array([[c, s], [-s, c]]) + centro)
+            if e_linha:
+                artista.set_data(girados.T)
+            else:
+                artista.set_xy(girados)
+
+
 class _AnotacaoNoEixo:
     """Uma anotação no eixo (as coordenadas dela nas unidades do eixo: o prefixo de cada um), com o estilo dela: a
     cor (vazia: o preto das anotações), a espessura (0: a da figura), o traço, a opacidade, o preenchimento e a
@@ -99,6 +127,8 @@ class _AnotacaoNoEixo:
             "fontweight": "bold" if a.negrito else "normal",
             "fontstyle": "italic" if a.italico else "normal",
         }
+        if a.giro:
+            self.estilo |= {"rotation": a.giro, "rotation_mode": "anchor"}
         if a.caixa:
             # A transparência na cor do fundo (não no quadro inteiro): é como o pacote reproduzível a guarda.
             self.estilo["bbox"] = {
@@ -203,8 +233,11 @@ class _AnotacaoNoEixo:
             ys = (y0 + y1) / 2 + (y1 - y0) / 2 * np.sin(angulos)
         if a.preenchimento:
             alfa = a.opacidade_do_fundo * a.opacidade
-            self.eixo.fill(xs, ys, facecolor=a.preenchimento, alpha=alfa, edgecolor="none", linewidth=0.0, zorder=1.5)
+            cheio = {"facecolor": a.preenchimento, "alpha": alfa, "edgecolor": "none", "linewidth": 0.0, "zorder": 1.5}
+            for poligono in self.eixo.fill(xs, ys, **cheio):
+                poligono._sh_giro = a.giro  # o girar_as_formas o usa, com o leiaute pronto
         self._plot(xs, ys, solid_joinstyle="miter", **self.linha)
+        self.eixo.lines[-1]._sh_giro = a.giro
         self._no_meio()
 
     def _nivel(self, unidade_y: str) -> None:
@@ -227,6 +260,8 @@ class _AnotacaoNoEixo:
             alpha=a.opacidade,
             zorder=3,
         )
+        if a.giro:
+            _girar_a_marca(self.eixo.lines[-1], a.giro)
         if self.texto:
             self._ao_lado(self.texto, (self.x0, self.y0), 6.0, 0.0, "left", "center")
 

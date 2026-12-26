@@ -411,6 +411,24 @@ class AcoesDaJanela:
         a.setCheckable(True)
         a.setChecked(True)
         a.toggled.connect(lambda ligar: self.area.ligar_os_eixos(ligar))
+        for nome, texto, atalho, icone, dica in (
+            (
+                "ima",
+                self.tr("Ímã"),
+                "F3",
+                "ima",
+                self.tr("Prende os cursores e os desenhos nos zeros e nos picos da onda e nos pontos dos desenhos"),
+            ),
+            (
+                "angulo",
+                self.tr("Passos de ângulo"),
+                "F10",
+                "angulo",
+                self.tr("As linhas, as setas e o giro das formas param nos múltiplos do passo"),
+            ),
+        ):
+            a = self._acao(nome, texto, atalho=atalho, icone=icone, dica=dica, da_analise=True)
+            a.setCheckable(True)
         a = self._acao(
             "remover_selecionados",
             self.tr("Remover os traços selecionados"),

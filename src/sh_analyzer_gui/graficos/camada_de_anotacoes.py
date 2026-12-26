@@ -40,10 +40,13 @@ from pyqtgraph import functions as fn
 from PySide6.QtCore import QEvent, QLineF, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygonF, QTransform
 
-from ..dados.anotacoes import COTAS, FORMAS, Anotacao
+from ..dados.anotacoes import COTAS, FORMAS, GIRAM, Anotacao
+from ..tema.aplicar import aparencia
 from ..tema.fontes import fonte_da_interface
 from ..tema.tokens import TAMANHOS
+from . import angulo as ang
 from . import pontos_do_desenho as pd
+from .ajustes_do_ima import ajustes
 
 Z_DA_CAMADA = 30  # por cima dos traços (0 e 10) e dos cursores (20)
 PERTO_PX = 7.0  # o clique a até isto de uma linha é nela
@@ -97,7 +100,9 @@ CURSORES_DAS_ALCAS = {
     "be": Qt.CursorShape.SizeBDiagCursor,
     "fonte": Qt.CursorShape.SizeFDiagCursor,
     "nivel": Qt.CursorShape.SizeAllCursor,
+    "giro": Qt.CursorShape.PointingHandCursor,
 }
+ALTURA_DA_ALCA_DO_GIRO = 24.0  # acima do meio da borda de cima, em pixels
 
 
 def espessura(a: Anotacao) -> float:
@@ -224,6 +229,18 @@ class Geometria:
     area: QRectF | None = None  # o que conta como dentro (as formas cheias, o texto)
     ocupa: QRectF = field(default_factory=QRectF)
     alcas: list[tuple[str, QPointF]] = field(default_factory=list)
+    # O giro: o ``retangulo``, a ``area`` e o texto ficam sem ele, e quem pinta (ou procura o mouse) gira em volta do
+    # ``centro``; as linhas, as alças e o ``ocupa`` já vêm girados.
+    retangulo: QRectF = field(default_factory=QRectF)
+    centro: QPointF = field(default_factory=QPointF)
+    giro: float = 0.0
+
+    def sem_o_giro(self, ponto: QPointF) -> QPointF:
+        """O ponto da tela no sistema da anotação antes do giro."""
+        return QPointF(*ang.girar(ponto.x(), ponto.y(), self.centro.x(), self.centro.y(), -self.giro))
+
+    def com_o_giro(self, ponto: QPointF) -> QPointF:
+        return QPointF(*ang.girar(ponto.x(), ponto.y(), self.centro.x(), self.centro.y(), self.giro))
 
 
 def _retangulo_do_texto(texto: str, fonte: QFont, ancora: QPointF, onde: str, folga: float = 0.0) -> QRectF:
@@ -257,7 +274,31 @@ def _caixa_das_alcas(r: QRectF) -> list[tuple[str, QPointF]]:
     ]
 
 
+def _girada(a: Anotacao, g: Geometria) -> Geometria:
+    """A geometria com o giro da anotação e a alça dele."""
+    g.giro = a.giro
+    g.centro = QPointF(g.p0) if a.tipo in ("texto", "marcador") else g.retangulo.center()
+    if a.tipo != "marcador":
+        g.alcas = [*g.alcas, ("giro", QPointF(g.retangulo.center().x(), g.retangulo.top() - ALTURA_DA_ALCA_DO_GIRO))]
+    if not g.giro:
+        return g
+    cx, cy = g.centro.x(), g.centro.y()
+    if g.linha_x is not None and g.linha_y is not None:
+        g.linha_x, g.linha_y = ang.girar(g.linha_x, g.linha_y, cx, cy, g.giro)
+    g.alcas = [(nome, g.com_o_giro(p)) for nome, p in g.alcas]
+    g.ocupa = QPolygonF(
+        [g.com_o_giro(p) for p in (g.ocupa.topLeft(), g.ocupa.topRight(), g.ocupa.bottomRight(), g.ocupa.bottomLeft())]
+    ).boundingRect()
+    return g
+
+
 def geometria(a: Anotacao, t: QTransform, para_eixo: Callable, tela: QRectF, texto: str) -> Geometria:
+    """A anotação ``a`` em pixels (:func:`_sem_giro`), com o giro dela."""
+    g = _sem_giro(a, t, para_eixo, tela, texto)
+    return _girada(a, g) if a.tipo in GIRAM else g
+
+
+def _sem_giro(a: Anotacao, t: QTransform, para_eixo: Callable, tela: QRectF, texto: str) -> Geometria:
     """A anotação ``a`` em pixels: ``t`` leva as coordenadas do eixo à tela, ``para_eixo`` leva o x dos dados ao eixo
     (vetorial), ``tela`` é o retângulo da caixa na tela e ``texto`` o que a anotação escreve (o da cota e o do nível
     já feitos)."""
@@ -281,7 +322,7 @@ def geometria(a: Anotacao, t: QTransform, para_eixo: Callable, tela: QRectF, tex
     if a.tipo == "texto":
         r = _retangulo_do_texto(texto, fonte, p0, "be", folga)
         g.retangulo_do_texto = g.area = r
-        g.ocupa = QRectF(r)
+        g.ocupa, g.retangulo = QRectF(r), QRectF(r)
         g.alcas = [("fonte", r.topRight())]
     elif a.tipo in ("seta", "linha"):
         g.linha_x, g.linha_y = np.array([p1.x(), p0.x()]), np.array([p1.y(), p0.y()])
@@ -308,7 +349,7 @@ def geometria(a: Anotacao, t: QTransform, para_eixo: Callable, tela: QRectF, tex
         g.alcas = [("p0", p0), ("p1", QPointF(p1.x(), p0.y()))]
     elif a.tipo in FORMAS:
         r = QRectF(p0, p1).normalized()
-        g.ocupa = QRectF(r)
+        g.ocupa, g.retangulo = QRectF(r), QRectF(r)
         if a.tipo == "retangulo":
             g.linha_x = np.array([r.left(), r.right(), r.right(), r.left(), r.left()])
             g.linha_y = np.array([r.top(), r.top(), r.bottom(), r.bottom(), r.top()])
@@ -332,7 +373,7 @@ def geometria(a: Anotacao, t: QTransform, para_eixo: Callable, tela: QRectF, tex
     else:  # o marcador
         raio = 4.0 + espessura(a)
         g.area = QRectF(p0.x() - raio, p0.y() - raio, 2 * raio, 2 * raio)
-        g.ocupa = QRectF(g.area)
+        g.ocupa, g.retangulo = QRectF(g.area), QRectF(g.area)
         if texto:
             g.retangulo_do_texto = _retangulo_do_texto(texto, fonte, QPointF(p0.x() + raio - 4, p0.y()), "d", folga)
             g.ocupa = g.ocupa.united(g.retangulo_do_texto)
@@ -342,8 +383,8 @@ def geometria(a: Anotacao, t: QTransform, para_eixo: Callable, tela: QRectF, tex
 def forma_da(a: Anotacao, g: Geometria) -> pd.Forma | None:
     """Os pontos notáveis do desenho, para o ímã (``None``: ele não tem, como um texto vazio)."""
     if a.tipo == "elipse":
-        c = g.ocupa.center()
-        return pd.de_elipse(pd.Elipse(c.x(), c.y(), g.ocupa.width() / 2, g.ocupa.height() / 2))
+        r = g.retangulo
+        return pd.de_elipse(pd.Elipse(g.centro.x(), g.centro.y(), r.width() / 2, r.height() / 2, g.giro))
     if g.linha_x is None or g.linha_y is None:
         return pd.de_ponto(g.p0.x(), g.p0.y(), "centro" if a.tipo == "marcador" else "ponta")
     if a.tipo == "retangulo":
@@ -363,11 +404,13 @@ def distancia(a: Anotacao, g: Geometria, ponto: QPointF, escolhida: bool) -> flo
     """Quantos pixels separam o ponto da anotação (0 dentro dela). Uma forma vazia só conta no contorno, e a região
     nas bordas e no texto (dentro dela, só quando já está escolhida: o arrasto no meio dela continua andando no
     tempo)."""
-    if g.retangulo_do_texto is not None and g.retangulo_do_texto.adjusted(-3, -3, 3, 3).contains(ponto):
+    sem_giro = g.sem_o_giro(ponto) if g.giro else ponto
+    if g.retangulo_do_texto is not None and g.retangulo_do_texto.adjusted(-3, -3, 3, 3).contains(sem_giro):
         return 0.0
-    if g.area is not None and g.area.contains(ponto):
+    if g.area is not None and g.area.contains(sem_giro):
         return 0.0
-    if escolhida and a.tipo in ("regiao",) + FORMAS and g.ocupa.contains(ponto):
+    dentro = g.retangulo if a.tipo in FORMAS else g.ocupa
+    if escolhida and a.tipo in ("regiao",) + FORMAS and dentro.contains(sem_giro):
         return 0.0
     if a.tipo == "marcador":
         raio = g.area.width() / 2 if g.area is not None else 0.0
@@ -553,9 +596,9 @@ def _pintar_forma(x: _Pincel) -> None:
     if x.a.preenchimento:
         x.p.setBrush(_qcor(x.a.preenchimento, x.a.opacidade_do_fundo))
     if x.a.tipo == "retangulo":
-        x.p.drawRect(x.g.ocupa)
+        x.p.drawRect(x.g.retangulo)
     else:
-        x.p.drawEllipse(x.g.ocupa)
+        x.p.drawEllipse(x.g.retangulo)
     x.texto(Qt.AlignmentFlag.AlignHCenter)
 
 
@@ -608,7 +651,14 @@ def pintar(p: QPainter, a: Anotacao, g: Geometria, tela: QRectF, cores: Cores) -
     caneta = QPen(cor, w, _TRACOS_DO_QT[a.traco], Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
     p.setPen(caneta)
     p.setBrush(Qt.BrushStyle.NoBrush)
+    if g.giro:
+        p.save()
+        p.translate(g.centro)
+        p.rotate(-g.giro)
+        p.translate(-g.centro)
     _PINTAR[a.tipo](_Pincel(p, a, g, tela, cores, cor, w, caneta))
+    if g.giro:
+        p.restore()
     p.setOpacity(1.0)
 
 
@@ -684,6 +734,7 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         self._nova: Anotacao | None = None  # a que uma ferramenta está criando
         self._gesto: dict[str, Any] | None = None  # o arrasto em curso (as chaves dependem do modo)
         self._formas: tuple[object, dict[str, pd.Forma]] = (None, {})  # as de agora, para o ímã
+        self._guia: tuple[QPointF, QPointF, bool, str] | None = None  # de onde, até onde, se prendeu, a etiqueta
         self.pinturas = 0
 
     # ------------------------------------------------------------------ o que mostrar
@@ -755,7 +806,30 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
                 marcar.append((a, g))
         for a, g in marcar:
             self._pintar_a_escolha(p, a, g, sozinha=len(escolhidas) == 1)
+        if self._guia is not None:
+            self._pintar_a_guia(p, tela)
         p.restore()
+
+    def _pintar_a_guia(self, p: QPainter, tela: QRectF) -> None:
+        """A direção em que a ponta prendeu, tracejada, e a etiqueta com o ângulo e as distâncias."""
+        assert self._guia is not None
+        de, ate, presa, texto = self._guia
+        t = aparencia().tema
+        if presa:
+            guia = QLineF(de, ate)
+            guia.setLength(guia.length() + 60.0)
+            p.setPen(QPen(QColor(t.ok), 1.0, Qt.PenStyle.DashLine))
+            p.drawLine(guia)
+        fonte = fonte_da_interface(TAMANHOS["secundario"])
+        r = QFontMetricsF(fonte).boundingRect(QRectF(0, 0, 2000, 200), int(Qt.AlignmentFlag.AlignLeft), texto)
+        r = QRectF(ate.x() + 14, ate.y() + 14, r.width() + 12, r.height() + 6)
+        r.translate(min(0.0, tela.right() - r.right()), min(0.0, tela.bottom() - r.bottom()))
+        p.setPen(QPen(QColor(t.ok if presa else t.borda_forte), 1.0))
+        p.setBrush(QColor(t.elevada))
+        p.drawRoundedRect(r, 4, 4)
+        p.setFont(fonte)
+        p.setPen(QColor(t.texto))
+        p.drawText(r.adjusted(6, 3, -6, -3), int(Qt.AlignmentFlag.AlignLeft), texto)
 
     def _pintar_a_escolha(self, p: QPainter, a: Anotacao, g: Geometria, sozinha: bool) -> None:
         cor = QColor(self.cores.escolha)
@@ -763,7 +837,10 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         contorno.setCosmetic(True)
         p.setPen(contorno)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawRect(g.ocupa.adjusted(-4, -4, 4, 4))
+        cantos = g.retangulo if g.giro else g.ocupa
+        cantos = cantos.adjusted(-4, -4, 4, 4)
+        quadro = [cantos.topLeft(), cantos.topRight(), cantos.bottomRight(), cantos.bottomLeft()]
+        p.drawPolygon(QPolygonF([g.com_o_giro(c) for c in quadro] if g.giro else quadro))
         if not sozinha or a.travada:
             if a.travada:  # um cadeado pequeno no canto
                 canto = g.ocupa.topRight() + QPointF(6, -12)
@@ -776,8 +853,12 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         p.setPen(QPen(cor, 1.2))
         p.setBrush(QColor(self.cores.fundo))
         meio = LADO_DA_ALCA / 2
-        for _nome, ponto in g.alcas:
-            p.drawRect(QRectF(ponto.x() - meio, ponto.y() - meio, LADO_DA_ALCA, LADO_DA_ALCA))
+        for nome, ponto in g.alcas:
+            if nome == "giro":  # redonda, ligada ao meio da borda de cima
+                p.drawLine(QLineF(g.com_o_giro(QPointF(g.retangulo.center().x(), g.retangulo.top() - 4)), ponto))
+                p.drawEllipse(ponto, meio, meio)
+            else:
+                p.drawRect(QRectF(ponto.x() - meio, ponto.y() - meio, LADO_DA_ALCA, LADO_DA_ALCA))
 
     # ------------------------------------------------------------------ o que está no ponto
 
@@ -849,10 +930,47 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         """O ponto nos dados, já com o ímã."""
         return self._dados(self._pegar(na_cena, modificadores, **como))
 
+    # -- o ângulo
+
+    def _da_ponta(self, de: QPointF, agora: QPointF, modificadores, **como) -> QPointF:
+        """Para onde vai a ponta de uma linha que sai de ``de``: o ponto que o ímã pega, a horizontal ou a vertical
+        (Shift), o múltiplo do passo de ângulo, ou o mouse."""
+        onde = self._pegar(agora, modificadores, de=de, **como)
+        a = ajustes()
+        presa = False
+        if onde != agora:  # o ímã ganha do ângulo
+            pass
+        elif modificadores & Qt.KeyboardModifier.ShiftModifier:
+            tela = agora - de
+            onde = QPointF(agora.x(), de.y()) if abs(tela.x()) >= abs(tela.y()) else QPointF(de.x(), agora.y())
+            presa = True
+        elif a.angulo_ligado:
+            base = self._angulo_anterior() if a.do_anterior else 0.0
+            d = ang.prender((de.x(), de.y()), (agora.x(), agora.y()), a.passo, a.raio, base)
+            onde, presa = QPointF(d.x, d.y), d.presa
+        if a.angulo_ligado or presa:
+            self._guia = (QPointF(de), onde, presa, self._texto_da_direcao(de, onde))
+        return onde
+
+    def _angulo_anterior(self) -> float:
+        """O ângulo na tela da última linha (ou seta) posta nesta caixa, para os passos contarem dela."""
+        movidas = set(self._previas)
+        for a in reversed(self.anotacoes):
+            if a.tipo in ("linha", "seta") and a.id not in movidas:
+                de, para = self._na_cena(a.x0, a.y0), self._na_cena(a.fim_x, a.fim_y)
+                return ang.angulo_de((de.x(), de.y()), (para.x(), para.y()))
+        return 0.0
+
+    def _texto_da_direcao(self, de: QPointF, onde: QPointF) -> str:
+        graus = ang.angulo_de((de.x(), de.y()), (onde.x(), onde.y()))
+        (x0, y0), (x1, y1) = self._dados(de), self._dados(onde)
+        return self.dono.texto_da_direcao(graus, x1 - x0, y1 - y0, self.faixa)
+
     def _so_no_tempo(self, tipo: str) -> bool:
         return tipo in SO_NO_TEMPO
 
     def _soltar_o_ima(self) -> None:
+        self._guia = None
         if self.dono.ima is not None:
             self.dono.ima.soltar()
 
@@ -1067,6 +1185,8 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
     # -- as alças
 
     def _pela_alca(self, a: Anotacao, alca: str, agora: QPointF, modificadores) -> Anotacao | None:
+        if alca == "giro":
+            return self._girar_pela_alca(a, agora, modificadores)
         if alca != "fonte":
             agora = self._onde_vai_a_alca(a, alca, agora, modificadores)
         x, y = self._dados(agora)
@@ -1086,6 +1206,8 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
                 return a.com(x0=x, y0=y)
             if alca == "fonte":
                 return self._fonte_pela_alca(a, agora)
+            if a.giro:
+                return self._esticar_a_girada(a, alca, agora, modificadores)
             return self._esticar(a, alca, x, y, modificadores)
         except ValueError:
             return None
@@ -1093,13 +1215,42 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
     def _onde_vai_a_alca(self, a: Anotacao, alca: str, agora: QPointF, modificadores) -> QPointF:
         """O ponto em que a alça fica: o do mouse, ou o que o ímã pega. A ponta de uma linha sabe onde está a outra (a
         perpendicular e a tangente)."""
-        de = None
-        if alca in ("p0", "p1") and a.tipo in ("seta", "linha"):
-            x, y = (a.x1, a.y1) if alca == "p0" else (a.x0, a.y0)
-            de = self._na_cena(x, y)
         refazer = lambda: self._continuar(agora, modificadores)  # noqa: E731
-        como = {"so_x": self._so_no_tempo(a.tipo), "exceto": (a.id,), "de": de, "refazer": refazer}
-        return self._pegar(agora, modificadores, **como)
+        if alca in ("p0", "p1") and a.tipo in ("seta", "linha"):
+            de = self._na_cena(a.fim_x, a.fim_y) if alca == "p0" else self._na_cena(a.x0, a.y0)
+            return self._da_ponta(de, agora, modificadores, exceto=(a.id,), refazer=refazer)
+        so_x = self._so_no_tempo(a.tipo)
+        return self._pegar(agora, modificadores, so_x=so_x, exceto=(a.id,), refazer=refazer)
+
+    def _girar_pela_alca(self, a: Anotacao, agora: QPointF, modificadores) -> Anotacao:
+        """O giro que põe a alça na direção do mouse, no múltiplo do passo de ângulo se está perto dele (com o Ctrl, e com
+        o passo desligado, livre)."""
+        t = self._transformacao()
+        g = self._geometria(a.com(giro=0.0), t, self._tela(t))
+        alca = dict(g.alcas)["giro"]
+        c = g.centro
+        de_antes, de_agora = (ang.angulo_de((c.x(), c.y()), (p.x(), p.y())) for p in (alca, agora))
+        ligado = ajustes().angulo_ligado != bool(modificadores & Qt.KeyboardModifier.ControlModifier)
+        giro, presa = ang.prender_o_giro(de_agora - de_antes, ajustes().passo if ligado else 0.0)
+        self._guia = (QPointF(c), QPointF(agora), presa, self.dono.texto_do_giro(giro))
+        return a.com(giro=giro)
+
+    def _esticar_a_girada(self, a: Anotacao, alca: str, agora: QPointF, modificadores) -> Anotacao | None:
+        """As alças de uma forma girada: o mouse vai para o sistema dela, e o canto (ou o lado) oposto fica no lugar."""
+        t = self._transformacao()
+        g = self._geometria(a, t, self._tela(t))
+        r, p = g.retangulo, g.sem_o_giro(agora)
+        x0, x1 = p.x() if "e" in alca else r.left(), p.x() if "d" in alca else r.right()
+        y0, y1 = p.y() if "c" in alca else r.top(), p.y() if "b" in alca else r.bottom()
+        if modificadores & Qt.KeyboardModifier.ShiftModifier and len(alca) == 2 and r.width() and r.height():
+            lados = _na_proporcao((r.left(), r.right(), -r.bottom(), -r.top()), (x0, x1, -y1, -y0), alca)
+            x0, x1, y1, y0 = lados[0], lados[1], -lados[2], -lados[3]
+        novo = QRectF(QPointF(x0, y0), QPointF(x1, y1)).normalized()
+        if novo.width() < 1.0 or novo.height() < 1.0:
+            return None
+        novo.moveCenter(g.com_o_giro(novo.center()))
+        (nx0, ny0), (nx1, ny1) = self._dados(novo.bottomLeft()), self._dados(novo.topRight())
+        return a.com(x0=nx0, y0=ny0, x1=nx1, y1=ny1)
 
     def _na_cena(self, x: float, y: float) -> QPointF:
         """O ponto dos dados na cena."""
@@ -1174,15 +1325,14 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         """A anotação nova do começo do arrasto até o mouse (a mesma, se o arrasto ainda não dá uma que vale)."""
         com_shift = bool(modificadores & Qt.KeyboardModifier.ShiftModifier)
         refazer = lambda: self._continuar(agora, modificadores)  # noqa: E731
-        de = g["comeco"] if a.tipo in ("seta", "linha") else None
-        onde = self._pegar(agora, modificadores, so_x=self._so_no_tempo(a.tipo), de=de, refazer=refazer)
+        if a.tipo in ("seta", "linha"):
+            onde = self._da_ponta(g["comeco"], agora, modificadores, refazer=refazer)
+        else:
+            onde = self._pegar(agora, modificadores, so_x=self._so_no_tempo(a.tipo), refazer=refazer)
         x, y = self._dados(onde)
         if a.tipo in ("texto", "marcador", "nivel"):
             return a.com(x0=x, y0=y)
         if a.tipo in ("seta", "linha"):
-            if com_shift:  # na horizontal ou na vertical
-                tela = agora - g["comeco"]
-                x, y = (x, g["y"]) if abs(tela.x()) >= abs(tela.y()) else (g["x"], y)
             # A seta aponta para onde o arrasto começou: o alvo é o primeiro clique.
             comeco = {"x0": g["x"], "y0": g["y"]} if a.tipo == "seta" else {}
             return a.com(**comeco, x1=x, y1=y)

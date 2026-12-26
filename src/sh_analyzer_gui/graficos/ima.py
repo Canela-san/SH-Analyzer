@@ -77,7 +77,7 @@ class Pontos:
         return len(self.x_px)
 
     def rotulo(self, i: int) -> str:
-        return self.rotulos[i] if len(self.rotulos) > 1 else self.rotulos[0]
+        return self.rotulos[i if len(self.rotulos) > 1 else 0]
 
 
 @dataclass(frozen=True)

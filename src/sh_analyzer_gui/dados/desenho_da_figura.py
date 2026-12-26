@@ -18,6 +18,7 @@ import numpy as np
 from supraharmonicos.api import Cancelado
 
 from .desenho import aquecimento
+from .desenho.anotacoes import girar_as_formas
 from .desenho.base import (  # noqa: F401 (reexportados)
     COLUNAS_POR_PIXEL,
     DPI_DO_LEIAUTE,
@@ -256,6 +257,7 @@ def _desenhar(
         # PDF, a PNG de referência do pacote) não o refazem com as medidas de outro renderizador (o inset e as
         # linhas de ligação dele, desenhadas antes dele, ficariam com posições de gravações diferentes).
         mpl.set_layout_engine("none")
+        girar_as_formas(mpl)
         # Os textos arrastados (o rótulo e os nomes dos eixos) saem do lugar depois do leiaute: o resto da página
         # não se mexe por eles.
         for plano in planos:

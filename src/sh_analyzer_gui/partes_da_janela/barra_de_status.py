@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import preferencias
+from ..areas.analise.chaves_do_rodape import ChavesDoRodape
 from ..areas.aquisicao.barra_de_status import StatusDaPlaca
 from ..componentes.tarefas import AnelDeProgresso
 from ..componentes.toast import Toast
@@ -45,6 +46,10 @@ class BarraDeStatusDaJanela:
         linha.setSpacing(0)
         linha.addWidget(self.status_fonte)
         linha.addWidget(self.status_integridade, 1)
+        self.chaves_do_rodape = ChavesDoRodape(
+            self.acoes["ima"], self.acoes["angulo"], lambda: self.area.abas.currentWidget()
+        )
+        linha.addWidget(self.chaves_do_rodape)
         self.status_da_placa = StatusDaPlaca(self.conexao_da_placa)
         self.status_por_area = QStackedWidget()
         self.status_por_area.setObjectName("status_por_area")

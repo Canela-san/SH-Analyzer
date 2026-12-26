@@ -8,6 +8,7 @@ mexe mais na tela.
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -430,6 +431,7 @@ class AreaDeAnalise(QObject):
             self._vista_de_frequencia_entrou(vista, i)
             return
         widget = VistaDeTempo(vista, self.projeto, self.janela.selecao, materializacoes=self.janela.materializacoes)
+        widget.pontos_do_ima.eventos = self._eventos_do_traco
         widget.tracoClicado.connect(self._traco_clicado)
         widget.regiaoMudou.connect(self._regiao_mudou)
         widget.regiaoMudou.connect(lambda *_a, v=vista: self.exibicaoMudou.emit(v))
@@ -699,6 +701,15 @@ class AreaDeAnalise(QObject):
             if isinstance(widget, VistaDeTempo) and (miniatura := widget.miniatura()) is not None:
                 return miniatura
         return None
+
+    def _eventos_do_traco(self, traco: Traco) -> list[tuple[float, float]]:
+        """O começo e a duração de cada evento que as vistas de eventos abertas acharam no traço (para o ímã)."""
+        achados = []
+        for i in range(self.abas.count()):
+            widget = self.abas.widget(i)
+            if isinstance(widget, VistaDeEventos) and widget.traco is traco and widget.resultado is not None:
+                achados += [(e.inicio_s, e.duracao_s) for e in widget.resultado.eventos]
+        return [(a, d if math.isfinite(d) else 0.0) for a, d in achados if math.isfinite(a)]
 
     def _aba_mudou(self, _i: int) -> None:
         widget = self.abas.currentWidget()

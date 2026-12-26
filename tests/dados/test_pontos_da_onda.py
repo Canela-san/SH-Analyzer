@@ -45,6 +45,7 @@ def test_um_ciclo_entre_dois_zeros_da_a_frequencia():
 def test_a_incerteza_do_zero_cobre_o_erro_dele():
     p = achar(sinal(duracao=2.0, ruido=0.05), FS)
     erros = p.subindo[2:-2] - verdade(0.0, 2.0)[2:-2]
+    assert p.u_do_zero_s is not None
     assert 0.5 * p.u_do_zero_s < np.std(erros) < 2 * p.u_do_zero_s
     assert achar(sinal(duracao=0.08), FS).u_do_zero_s is None  # poucos ciclos para dizer
 

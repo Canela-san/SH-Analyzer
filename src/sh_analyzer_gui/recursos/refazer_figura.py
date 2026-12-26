@@ -45,6 +45,7 @@ from matplotlib import font_manager, rc_context
 from matplotlib import image as imagem
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
+from matplotlib.markers import MarkerStyle
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import FixedFormatter, FixedLocator, NullFormatter
 from matplotlib.transforms import ScaledTranslation
@@ -112,6 +113,8 @@ def _estilo_da_linha(estilo: dict) -> dict:
     """O estilo do JSON para o ``plot`` (o ``markevery`` de duas frações é uma tupla, e não uma lista de índices)."""
     if isinstance(estilo.get("markevery"), list):
         estilo["markevery"] = tuple(estilo["markevery"])
+    if isinstance(estilo.get("marker"), dict):  # o marcador girado de uma anotação
+        estilo["marker"] = MarkerStyle(estilo["marker"]["forma"]).rotated(deg=estilo["marker"]["giro"])
     return estilo
 
 

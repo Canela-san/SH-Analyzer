@@ -38,7 +38,7 @@ class PontosDoEspectro:
         v = self.vista
         return [r for r in v.resultados if r.desenho is not None and r.traco in v.curvas]
 
-    def pontos(self, _caixa, x0: float, x1: float, ajuste: DaVista, so_x: bool = False) -> Iterable[Grupo]:
+    def pontos(self, caixa, x0: float, x1: float, ajuste: DaVista, so_x: bool = False) -> Iterable[Grupo]:
         v = self.vista
         f0, f1 = v._f(x0), v._f(x1)
         aqui = [r for r in self._resultados() if v.curvas[r.traco].isVisible()]
@@ -73,13 +73,13 @@ class PontosDoEspectro:
     def _na_curva(self, r: ResultadoDoTraco, f: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         return self._na_vista(r, f, np.array([r.curva.nivel_em(x) for x in f.tolist()]))
 
-    def curva(self, _caixa, _pego):
+    def curva(self, caixa, pego):
         return None
 
-    def posicoes(self, _caixa, ajuste: DaVista) -> np.ndarray:
+    def posicoes(self, caixa, ajuste: DaVista) -> np.ndarray:
         """O x dos picos mais altos da janela visível (Alt e as setas)."""
         x0, x1 = self.vista.grafico.getViewBox().viewRange()[0]
-        grupos = list(self.pontos(_caixa, x0, x1, ajuste))
+        grupos = list(self.pontos(caixa, x0, x1, ajuste))
         return np.concatenate([g[1] for g in grupos]) if grupos else np.empty(0)
 
 

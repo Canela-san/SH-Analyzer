@@ -315,6 +315,13 @@ QFrame#aviso_de_reabrir {{ background: {_rgba(t.acento, 0.10)}; border: 1px soli
 QFrame#aviso_de_reabrir QLabel {{ background: transparent; border: none; }}
 QStatusBar::item {{ border: none; }}
 QMenuBar {{ background: {t.fundo}; }}
+QFrame#folha_do_rodape {{ background: {t.elevada}; border: 1px solid {t.borda_forte}; }}
+QFrame#folha_do_rodape QLabel {{ color: {t.texto}; padding: 0; }}
+QFrame#folha_do_rodape QLabel#titulo_da_folha {{ font-weight: 600; }}
+QFrame#folha_do_rodape QLabel[papel="sub"] {{ color: {t.mudo}; }}
+QWidget#chaves_do_rodape QToolButton {{ color: {t.texto2}; padding: 1px 18px 1px 6px; }}
+QWidget#chaves_do_rodape QToolButton:checked {{ color: {t.acento}; background: {_rgba(t.acento, 0.12)}; }}
+QWidget#chaves_do_rodape QToolButton::menu-arrow {{ image: url("{_url(arquivo_svg("cima", t.texto2))}"); }}
 QMenu {{ background: {t.elevada}; border: 1px solid {t.borda_forte}; border-radius: 8px; padding: 4px; }}
 QMenu::item {{ padding: 6px 16px; border-radius: 5px; }}
 QMenu::item:selected {{ background: {t.superficie}; }}

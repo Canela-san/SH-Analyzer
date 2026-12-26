@@ -33,7 +33,7 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from supraharmonicos.api import ErroSHAN
@@ -92,6 +92,7 @@ ESTILO_DO_TEXTO = (
     "horizontalalignment",
     "verticalalignment",
     "rotation",
+    "rotation_mode",
     "zorder",
     "alpha",
 )
@@ -249,7 +250,9 @@ def _estilo(artista, nomes) -> dict:
 
     estilo = {}
     for nome in nomes:
-        valor = getattr(artista, f"get_{nome}")()
+        valor: Any = getattr(artista, f"get_{nome}")()
+        if nome == "marker" and (giro := getattr(artista, "_sh_giro_da_marca", 0.0)):
+            valor = {"forma": valor, "giro": giro}
         if nome.endswith("color") and not (isinstance(valor, str) and valor in ("none", "auto")):
             valor = to_hex(valor, keep_alpha=True)
         estilo[nome] = _json_simples(valor)

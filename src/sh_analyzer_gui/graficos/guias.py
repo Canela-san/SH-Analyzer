@@ -12,6 +12,7 @@ losango no quadrante, o X na interseção.
 from __future__ import annotations
 
 import math
+from typing import Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -192,7 +193,7 @@ class CurvaDeReferencia(pg.GraphicsObject):
         ligar = np.tile(np.append(np.ones(len(passos) - 1, dtype=np.int32), 0), len(k)).astype(np.int32)
         finitos = np.isfinite(y_px)
         ligar[:-1] &= finitos[:-1] & finitos[1:]
-        caminho = fn.arrayToQPath(x_px, np.where(finitos, y_px, 0.0), connect=ligar, finiteCheck=False)
+        caminho = fn.arrayToQPath(x_px, np.where(finitos, y_px, 0.0), connect=cast(Any, ligar), finiteCheck=False)
         cor = QColor(aparencia().tema.destaque)
         p.save()
         p.resetTransform()

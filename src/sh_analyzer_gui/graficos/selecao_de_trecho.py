@@ -161,7 +161,7 @@ class SelecaoDeTrecho(QObject):
             self._mexendo = False
         self.mudou.emit()
 
-    def _borda_andou(self, linha: pg.InfiniteLine) -> None:
+    def _borda_andou(self, linha: _Borda) -> None:
         if self._mexendo:
             return
         par = next((p for p in self._bordas if linha in p), None)

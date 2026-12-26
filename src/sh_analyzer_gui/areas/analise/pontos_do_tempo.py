@@ -102,6 +102,8 @@ class PontosDoTempo(QObject):
     def _por_que_nao(self, traco: Traco, item: TracoLOD, janela: tuple[float, float]) -> str:
         """Por que o trecho visível não vai para a conta ('' se vai)."""
         caixa, r = item.getViewBox(), self.ajuste.referencia
+        if caixa is None:
+            return APROXIME
         a, b = self.vista.regiao_do_traco(traco, *(self.vista.janela_de_tempo() or (0.0, 1.0)))
         ordem = r.ordem if r.tipo == "harmonico" else 1
         por_ciclo = caixa.width() / max((b - a) * 60.0 * ordem, 1e-12)
