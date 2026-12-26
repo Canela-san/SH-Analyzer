@@ -49,6 +49,7 @@ import numpy as np
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QWidget
+    from sh_analyzer_gui.areas.analise.vista_tempo import VistaDeTempo
     from sh_analyzer_gui.modelo.objetos import Vista
 
 FONTES = Path(__file__).resolve().parents[1] / "src"
@@ -63,6 +64,8 @@ SOFTWARE = 0x0131  # a tag do EXIF com o programa que fez a imagem: "SH-Analyzer
 TAMANHO_DO_MANUAL = (1440, 900)
 FOTOS_DO_MANUAL = {
     "tempo": "analise-tempo",
+    "ima": "manual-ima",
+    "aparencia": "manual-aparencia",
     "espectro": "analise-espectro",
     "bandas": "analise-bandas",
     "espectrograma": "analise-espectrograma",
@@ -419,6 +422,75 @@ class FotografoDoManual(Fotografo):
 
         return next(c.numero for c in fonte.canais if c.grandeza == GRANDEZA_TENSAO)
 
+    def cenas(self) -> Iterator[tuple[str, Callable[[], object]]]:
+        yield from super().cenas()
+        yield "manual-aparencia", self._a_aparencia
+        yield "manual-ima", self._o_ima
+
+    def _painel_de_baixo(self, aberto: bool) -> None:
+        """Abre ou recolhe o painel de baixo na hora (deslizando, a foto sairia no meio do caminho), como quem o escolheu:
+        senão ele se abriria sozinho nas primeiras medidas."""
+        from sh_analyzer_gui.componentes.painel import PainelQueDesliza
+
+        self.janela._painel_de_baixo_escolhido()
+        with PainelQueDesliza.parados():
+            self.janela.dock_inferior.setVisible(aberto)
+        self.assentar()
+
+    def _no_tempo(self, inicio: float, fim: float) -> tuple[VistaDeTempo, Callable[[], None]]:
+        """A vista de tempo à frente, com o trecho pedido, e como voltar ao de antes."""
+        dict(super().cenas())["analise-tempo"]()
+        widget = self.janela.area.widget_da_vista(self.vistas["tempo"])
+        antes = widget.janela_de_tempo() if widget is not None else None
+        if widget is None or antes is None:
+            raise RuntimeError("a vista de tempo do exemplo não está na tela")
+        widget.mostrar_tempo(inicio, fim)
+        self.assentar()
+        return widget, lambda: widget.mostrar_tempo(*antes)
+
+    def _a_aparencia(self) -> Callable[[], None]:
+        """O traço com a área até o zero e outra cor acima de um limite, a barra na curva e o inspetor aberto nele.
+        Devolve como desfazer."""
+        from PySide6.QtCore import QPointF, Qt
+        from sh_analyzer_gui.areas.analise.aparencia_do_traco import mudar_a_aparencia
+
+        j = self.janela
+        widget, ao_trecho_de_antes = self._no_tempo(*TRECHO_DO_README_S)
+        ((traco, item),) = widget.itens.items()
+        passo = j.projeto.pilha.index()
+        mudar_a_aparencia(j.projeto, [traco], espessura=2.0, desenho="area", limite=150.0, dos_dois_lados=True)
+        j.selecao.definir([traco])
+        barra = widget.barra_do_traco
+        barra.inspetorPedido.emit()
+        self.assentar()  # a barra some quando o gráfico muda de tamanho: ela vem por último
+        no_grafico = item.getViewBox().mapViewToScene(QPointF(TRECHO_DO_README_S[0] + 0.0165, 0.0))
+        barra.no_clique(j.projeto, traco, widget.grafico, no_grafico, Qt.KeyboardModifier.NoModifier)
+
+        def desfazer() -> None:
+            barra.hide()
+            j.selecao.limpar()
+            j.projeto.pilha.setIndex(passo)
+            ao_trecho_de_antes()
+
+        return desfazer
+
+    def _o_ima(self) -> Callable[[], None]:
+        """C1 e C2 em cinco ciclos, com a marca do ímã no C2. Devolve como desfazer."""
+        widget, ao_trecho_de_antes = self._no_tempo(1.0, 1.108)
+        widget.medidor_de_ciclos.medir(5)
+        self.assentar()
+        if widget.cursores is None:
+            raise RuntimeError("os cursores não foram para os zeros da fundamental")
+        (item,) = widget.itens.values()
+        widget.ima.no_x(item.getViewBox(), max(widget.cursores))
+
+        def desfazer() -> None:
+            widget.ima.soltar()
+            widget.ligar_cursores(False)
+            ao_trecho_de_antes()
+
+        return desfazer
+
     def fotografar_o_manual(self, pasta: Path) -> list[Path]:
         from sh_analyzer_gui.app import versao
         from sh_analyzer_gui.tema.aplicar import aparencia
@@ -430,8 +502,8 @@ class FotografoDoManual(Fotografo):
             aparencia(self.app).definir_cores(contraste="normal")
             aparencia(self.app).aplicar(tema)
             for secao, cena in FOTOS_DO_MANUAL.items():
-                cenas[cena]()
-                self.janela.dock_inferior.hide()
+                self._painel_de_baixo(False)
+                desfazer = cenas[cena]()
                 self.assentar(20)
                 with tempfile.TemporaryDirectory(prefix="manual-") as temporaria:
                     png = Path(temporaria) / "foto.png"
@@ -441,6 +513,8 @@ class FotografoDoManual(Fotografo):
                 caminho = pasta / f"{secao}-{tema}.webp"
                 gravar_webp(caminho, pixels, versao())
                 feitas.append(caminho)
+                if callable(desfazer):
+                    desfazer()
             feitas.append(self._fotografar_o_passeio(pasta, tema))
         (pasta / "janela.json").write_text(json.dumps(self._marcas_do_passeio(), indent=1), encoding="utf-8")
         return feitas
@@ -450,7 +524,7 @@ class FotografoDoManual(Fotografo):
         from sh_analyzer_gui.app import versao
 
         dict(self.cenas())["analise-tempo"]()
-        self.janela.dock_inferior.show()
+        self._painel_de_baixo(True)
         self.assentar(20)
         with tempfile.TemporaryDirectory(prefix="manual-") as temporaria:
             png = Path(temporaria) / "foto.png"
