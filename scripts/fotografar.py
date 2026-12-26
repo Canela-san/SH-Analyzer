@@ -439,10 +439,12 @@ class FotografoDoManual(Fotografo):
 
     def _no_tempo(self, inicio: float, fim: float) -> tuple[VistaDeTempo, Callable[[], None]]:
         """A vista de tempo à frente, com o trecho pedido, e como voltar ao de antes."""
+        from sh_analyzer_gui.areas.analise.vista_tempo import VistaDeTempo
+
         dict(super().cenas())["analise-tempo"]()
         widget = self.janela.area.widget_da_vista(self.vistas["tempo"])
-        antes = widget.janela_de_tempo() if widget is not None else None
-        if widget is None or antes is None:
+        antes = widget.janela_de_tempo() if isinstance(widget, VistaDeTempo) else None
+        if not isinstance(widget, VistaDeTempo) or antes is None:
             raise RuntimeError("a vista de tempo do exemplo não está na tela")
         widget.mostrar_tempo(inicio, fim)
         self.assentar()
@@ -454,21 +456,23 @@ class FotografoDoManual(Fotografo):
         from PySide6.QtCore import QPointF, Qt
         from sh_analyzer_gui.areas.analise.aparencia_do_traco import mudar_a_aparencia
 
-        j = self.janela
+        j, selecao = self.janela, self.janela.selecao
         widget, ao_trecho_de_antes = self._no_tempo(*TRECHO_DO_README_S)
         ((traco, item),) = widget.itens.items()
+        caixa = item.getViewBox()
+        assert selecao is not None and caixa is not None
         passo = j.projeto.pilha.index()
         mudar_a_aparencia(j.projeto, [traco], espessura=2.0, desenho="area", limite=150.0, dos_dois_lados=True)
-        j.selecao.definir([traco])
+        selecao.definir([traco])
         barra = widget.barra_do_traco
         barra.inspetorPedido.emit()
         self.assentar()  # a barra some quando o gráfico muda de tamanho: ela vem por último
-        no_grafico = item.getViewBox().mapViewToScene(QPointF(TRECHO_DO_README_S[0] + 0.0165, 0.0))
+        no_grafico = caixa.mapViewToScene(QPointF(TRECHO_DO_README_S[0] + 0.0165, 0.0))
         barra.no_clique(j.projeto, traco, widget.grafico, no_grafico, Qt.KeyboardModifier.NoModifier)
 
         def desfazer() -> None:
             barra.hide()
-            j.selecao.limpar()
+            selecao.limpar()
             j.projeto.pilha.setIndex(passo)
             ao_trecho_de_antes()
 
@@ -482,7 +486,9 @@ class FotografoDoManual(Fotografo):
         if widget.cursores is None:
             raise RuntimeError("os cursores não foram para os zeros da fundamental")
         (item,) = widget.itens.values()
-        widget.ima.no_x(item.getViewBox(), max(widget.cursores))
+        caixa = item.getViewBox()
+        assert caixa is not None
+        widget.ima.no_x(caixa, max(widget.cursores))
 
         def desfazer() -> None:
             widget.ima.soltar()
