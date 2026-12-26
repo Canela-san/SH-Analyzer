@@ -315,10 +315,11 @@ arrasto:
 | O que está na tela | 100 % | 200 % |
 |---|---|---|
 | Os traços de fábrica, de perto | 4 a 6 ms | 8 a 11 ms |
-| Os traços de fábrica, a captura inteira | 9 ms | 15,5 ms (eram 20) |
+| Os traços de fábrica, a captura inteira | 9 ms | 15 ms (eram 20) |
 | Os traços de 3 px, de perto | 4 a 6 ms | 8 a 11 ms |
-| Os traços de 3 px, a captura inteira | 9 a 10 ms | 15 a 16 ms |
-| A volta do desenho inteiro, ao soltar (3 px, por traço) | 2 a 6 ms | 5 a 26 ms |
+| Os traços de 3 px, a captura inteira | 9 a 10 ms | 15 ms |
+| Os traços translúcidos (40 %), a captura inteira | 9 a 13 ms | 20 ms: passa do alvo |
+| A volta do desenho inteiro, ao soltar (3 px, por traço) | 2 a 6 ms | 9 a 27 ms |
 
 Um defeito antigo apareceu no caminho, e foi consertado: **a cor pela metade nas telas com escala**. A 200 %, o traço saía com
 a cor misturada ao fundo, e os pontos das amostras, quatro vezes menores. A espessura da caneta já era em pixels da tela, e o
@@ -331,7 +332,7 @@ O que saiu diferente do planejado:
   polígono, uma máscara feita com o NumPy ou uma linha por coluna, sempre com os mesmos pixels. A 200 %, se nem assim o quadro
   cabe, as colunas ficam mais largas enquanto a janela anda, e voltam a um pixel quando ela para.
 - **GRA-01:** o PNG e o PDF das Figuras não levam a faixa: a resolução deles mostra os ciclos.
-- **TEL-02:** as três telas de antes também foram refeitas por dentro. As onze ficam em até 8 ms por quadro, também a 200 %.
+- **TEL-02:** as três telas de antes também foram refeitas por dentro. As onze ficam em até 8 ms por quadro (a mediana), também a 200 %.
 
 ---
 
