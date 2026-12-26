@@ -23,6 +23,7 @@ Os valores saem no tipo da captura (códigos do ADC); :func:`aplicar_afim` os le
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -133,7 +134,7 @@ def colunas_do_ciclo(duracao_s: float) -> tuple[int, float]:
     if duracao_s <= 0 or duracao_s >= PERIODO_DA_REDE_S:
         return 0, 0.0
     por_ciclo = 1 / 60 / duracao_s
-    return int(np.ceil(PERIODO_DA_REDE_S / duracao_s)), float(np.clip((12 - por_ciclo) / 6, 0.0, 1.0))
+    return math.ceil(PERIODO_DA_REDE_S / duracao_s), min(max((12 - por_ciclo) / 6, 0.0), 1.0)
 
 
 def _fechar(valores: np.ndarray, colunas: int, abre: np.ufunc, volta: np.ufunc) -> np.ndarray:

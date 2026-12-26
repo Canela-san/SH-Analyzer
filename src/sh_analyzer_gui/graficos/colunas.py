@@ -37,14 +37,19 @@ _rascunho: QImage | None = None
 """A imagem da última máscara, para a próxima do mesmo tamanho: a memória nova custaria mais que a conta."""
 
 
+def _entre(v: np.ndarray, menor: float, maior: float) -> np.ndarray:
+    """O ``np.clip``, sem as conferências dele: são várias contas destas por traço e por quadro."""
+    return np.minimum(np.maximum(v, menor), maior)
+
+
 def _por_pixel(x, alto, baixo, passo: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """O pixel (o múltiplo de ``passo``) de cada coluna, a primeira linha dela e a seguinte à última. Duas colunas no mesmo
     pixel viram uma, de um extremo ao outro das duas."""
     coluna = np.floor(x / passo).astype(np.int64) * passo
-    topo = np.floor(np.clip(alto, -FORA, FORA))
-    base = np.floor(np.clip(baixo, -FORA, FORA)) + 1.0
-    passos = np.diff(coluna)
-    if (passos <= 0).any():
+    topo = np.floor(_entre(alto, -FORA, FORA))
+    base = np.floor(_entre(baixo, -FORA, FORA)) + 1.0
+    passos = coluna[1:] - coluna[:-1]
+    if len(passos) and passos.min() <= 0:
         primeiras = np.flatnonzero(np.r_[True, passos > 0])
         topo, base = np.minimum.reduceat(topo, primeiras), np.maximum.reduceat(base, primeiras)
         coluna = coluna[primeiras]
@@ -52,16 +57,24 @@ def _por_pixel(x, alto, baixo, passo: int) -> tuple[np.ndarray, np.ndarray, np.n
 
 
 def _e_lisa(topo: np.ndarray, base: np.ndarray) -> bool:
-    sobe_e_desce = float(np.abs(np.diff(topo)).sum() + np.abs(np.diff(base)).sum())
+    sobe_e_desce = float(np.abs(topo[1:] - topo[:-1]).sum() + np.abs(base[1:] - base[:-1]).sum())
     return sobe_e_desce <= DEGRAUS_POR_PIXEL * float((base - topo).sum())
 
 
+def _degraus(coluna: np.ndarray, y: np.ndarray, fim: float) -> tuple[np.ndarray, np.ndarray]:
+    muda = np.flatnonzero(y[1:] != y[:-1]) + 1
+    x = np.empty(2 * len(muda) + 2)
+    x[0], x[-1] = coluna[0], fim
+    x[1:-1] = np.repeat(coluna[muda], 2)
+    return x, np.repeat(np.concatenate([y[:1], y[muda]]), 2)
+
+
 def em_degraus(coluna: np.ndarray, topo: np.ndarray, base: np.ndarray, passo: int = 1) -> QPainterPath:
-    """O contorno das colunas (as do :func:`_por_pixel`) num polígono só."""
-    bordas = np.r_[coluna, coluna[-1] + passo].astype(np.float64)
-    ida = np.repeat(bordas, 2)[1:-1]
-    xs = np.concatenate([ida, ida[::-1]])
-    ys = np.concatenate([np.repeat(topo, 2), np.repeat(base, 2)[::-1]])
+    """O contorno das colunas (as do :func:`_por_pixel`) num polígono só, com pontos só onde ele muda de altura."""
+    fim = float(coluna[-1] + passo)
+    xs, ys = _degraus(coluna, topo, fim)
+    volta_x, volta_y = _degraus(coluna, base, fim)
+    xs, ys = np.concatenate([xs, volta_x[::-1]]), np.concatenate([ys, volta_y[::-1]])
     caminho = fn.arrayToQPath(xs, ys, connect="all", finiteCheck=False)
     caminho.closeSubpath()
     return caminho
@@ -85,7 +98,8 @@ def _linhas(p: QPainter, coluna, topo, base, cor: QColor, passo: int) -> None:
         caneta.setCapStyle(Qt.PenCapStyle.SquareCap)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         p.setPen(caneta)
-        ys = np.column_stack([topo + 0.5, base - 0.5]).ravel()
+        ys = np.empty(2 * len(topo))
+        ys[0::2], ys[1::2] = topo + 0.5, base - 0.5
         p.drawPath(fn.arrayToQPath(np.repeat(coluna + 0.5, 2), ys, connect="pairs", finiteCheck=False))
         return
     retangulos = PrimitiveArray(QRectF, 4)
@@ -163,7 +177,8 @@ def pintar_as_colunas(
     visivel = _visivel(p, coluna, topo, base, passo)
     if visivel.isEmpty():
         return True
-    alturas = np.clip(base, visivel.top(), visivel.bottom() + 1) - np.clip(topo, visivel.top(), visivel.bottom() + 1)
+    de, ate = visivel.top(), visivel.bottom() + 1
+    alturas = _entre(base, de, ate) - _entre(topo, de, ate)
     opaca = cor.alpha() == 255 and p.opacity() >= 1
     limite = PREENCHIDO_EM_RETANGULOS if passo > 1 and opaca else PREENCHIDO
     if alturas.sum() * passo > limite * visivel.width() * visivel.height():

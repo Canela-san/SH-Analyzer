@@ -71,6 +71,8 @@ OPACIDADE_DOS_CICLOS = 0.3
 """A da faixa atrás das colunas: a envoltória de um ciclo inteiro."""
 FRACAO_EXPOSTA = 0.5
 """Um pedaço exposto mais estreito que isso do traço desenha só as colunas dele."""
+AREA_PEQUENA = 40_000
+"""Em pixels: com menos do que isto a pintar, uma linha por coluna sai mais barata que escolher outro jeito."""
 ESPERA_DE_PARAR_MS = 120
 PIXELS_POR_AMOSTRA_PONTOS = 8.0
 """A partir de quantos pixels por amostra os pontos das amostras aparecem."""
@@ -150,6 +152,19 @@ def _segmentos_de_coluna(
     return x, y
 
 
+def _contorno(x: np.ndarray, baixo: np.ndarray, alto: np.ndarray) -> QPainterPath:
+    """A faixa entre ``baixo`` e ``alto`` num polígono. Os trechos retos, que são quase tudo, ficam só com as pontas."""
+
+    def pontos(y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        muda = y[1:] != y[:-1]
+        fica = np.ones(len(y), bool)
+        np.logical_or(muda[1:], muda[:-1], out=fica[1:-1])
+        return x[fica], y[fica]
+
+    (x0, y0), (x1, y1) = pontos(baixo), pontos(alto)
+    return fn.arrayToQPath(np.append(x0, x1[::-1]), np.append(y0, y1[::-1]), connect="all", finiteCheck=False)
+
+
 _TRACOS: weakref.WeakSet[TracoLOD] = weakref.WeakSet()
 """Todos os traços: o orçamento do quadro é dos que estão juntos numa tela."""
 ESCALA_DAS_COLUNAS_LARGAS = 1.5
@@ -217,6 +232,7 @@ class TracoLOD(pg.GraphicsObject):
         self.pinturas = 0  # quantas vezes foi pintado (o medidor de quadros por segundo)
         self._limites = self._calcular_limites()
         self._na_vista: QRectF | None = None  # o retângulo do item cortado na vista (ver o boundingRect)
+        self._contorno_dos_ciclos: QPainterPath | None = None  # a mesma faixa num polígono (sem buracos nos dados)
         # A aparência própria (graficos/pincel_do_traco.py); None: o traço de fábrica, desenhado direto.
         self._aparencia, self._fundo = aparencia or AparenciaDoTraco(), QColor(fundo)
         self._pincel: PincelDoTraco | None = None
@@ -491,7 +507,7 @@ class TracoLOD(pg.GraphicsObject):
         self.recalculos += 1
         self._consulta = consulta
         self._topo, self._linhas, self._pontos = None, [], False
-        self._pares = self._pontos_do_topo = self.ciclos = None
+        self._pares = self._pontos_do_topo = self.ciclos = self._contorno_dos_ciclos = None
         if isinstance(consulta, Envoltoria) and len(consulta):
             centros = self._origem + (consulta.bordas[:-1] + consulta.bordas[1:] - 1) / (2 * self._taxa)
             # 1 pixel do dispositivo, em unidades de y. Direto da faixa visível e da altura da caixa: o
@@ -526,6 +542,8 @@ class TracoLOD(pg.GraphicsObject):
         falta = ~(np.isfinite(consulta.minimos) & np.isfinite(consulta.maximos))
         if falta.any():  # um buraco nos dados continua um buraco
             minimos, maximos = np.where(falta, np.nan, minimos), np.where(falta, np.nan, maximos)
+        else:
+            self._contorno_dos_ciclos = _contorno(centros, minimos, maximos)
         self.ciclos = (centros, minimos, maximos, OPACIDADE_DOS_CICLOS * forca)
 
     # ------------------------------------------------------------------ o desenho
@@ -612,7 +630,9 @@ class TracoLOD(pg.GraphicsObject):
                 centros, minimos, maximos, opacidade = self.ciclos
                 faixa = QColor(self._cor)
                 faixa.setAlphaF(opacidade)
-                if not self._pintar_as_colunas(p, centros, minimos, maximos, faixa):
+                if self._contorno_dos_ciclos is not None:
+                    p.fillPath(self._contorno_dos_ciclos, faixa)
+                elif not self._pintar_as_colunas(p, centros, minimos, maximos, faixa):
                     ha = np.isfinite(minimos) & np.isfinite(maximos)
                     caneta.setColor(faixa)
                     pares = np.column_stack([minimos[ha], maximos[ha]]).ravel()
@@ -626,7 +646,7 @@ class TracoLOD(pg.GraphicsObject):
     def _pintar_as_colunas(self, p: QPainter, x: np.ndarray, um: np.ndarray, outro: np.ndarray, cor: QColor) -> bool:
         """As colunas em ``x``, de ``um`` a ``outro`` (``colunas.pintar_as_colunas``). ``False``: nada foi pintado."""
         t = p.transform()
-        if t.m12() or t.m21():
+        if t.m12() or t.m21() or abs(t.m22() * float((outro - um).sum())) * self._dpr * self._passo < AREA_PEQUENA:
             return False
         um, outro = (um * t.m22() + t.dy()) * self._dpr, (outro * t.m22() + t.dy()) * self._dpr
         x = (x * t.m11() + t.dx()) * self._dpr

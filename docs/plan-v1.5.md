@@ -319,6 +319,7 @@ arrasto:
 | Os traços de 3 px, de perto | 4 a 6 ms | 8 a 11 ms |
 | Os traços de 3 px, a captura inteira | 9 a 10 ms | 15 ms |
 | Os traços translúcidos (40 %), a captura inteira | 9 a 13 ms | 20 ms: passa do alvo |
+| Oito faixas, do zoom inteiro ao ciclo (mediana e p95) | 13 e 15 ms (eram 13 e 14) | |
 | A volta do desenho inteiro, ao soltar (3 px, por traço) | 2 a 6 ms | 9 a 27 ms |
 
 Um defeito antigo apareceu no caminho, e foi consertado: **a cor pela metade nas telas com escala**. A 200 %, o traço saía com
