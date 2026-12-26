@@ -37,6 +37,7 @@ from ..dados.aparencia_do_traco import (
 from ..dados.consulta import Amostras, Envoltoria
 from ..tema.fontes import fonte_da_interface
 from ..tema.tokens import TAMANHOS
+from .colunas import em_degraus
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -46,8 +47,9 @@ if TYPE_CHECKING:
     from .curva_com_pincel import CurvaComPincel
     from .traco_lod import TracoLOD
 
-ORCAMENTO_MS = 5.0
-"""Por traço: dois deles, com o resto do quadro, ficam abaixo de 16 ms."""
+ORCAMENTO_MS = 7.0
+"""Dos traços com pincel de um quadro, somados: com o resto dele (os eixos, a grade, os traços de fábrica), fica abaixo de
+16 ms."""
 PONTOS_DIRETOS = 256
 """Até tantos pontos, o próprio QPainter engrossa a linha depressa."""
 OPACIDADE_DO_VAO = 0.3
@@ -112,10 +114,26 @@ def _caneta(cor: QColor, largura: float, redonda: bool = True) -> QPen:
     return caneta
 
 
+_RASCUNHOS: list[QImage] = []
+"""As imagens já usadas, para as próximas: numa tela a 200 % cada uma tem 17 MB, e a primeira escrita em memória nova custa
+10 ms (o sistema a entrega página por página); na já usada, 1 ms."""
+RASCUNHOS_GUARDADOS = 3
+
+
 def _imagem(tamanho: tuple[int, int]) -> QImage:
-    imagem = QImage(*tamanho, FORMATO)
+    imagem = next((i for i in _RASCUNHOS if (i.width(), i.height()) == tamanho), None)
+    if imagem is None:
+        imagem = QImage(*tamanho, FORMATO)
+    else:
+        _RASCUNHOS.remove(imagem)
+        imagem.setDevicePixelRatio(1.0)
     imagem.fill(0)
     return imagem
+
+
+def _devolver(imagem: QImage) -> None:
+    """A imagem não serve mais a ninguém: fica para a próxima (as de outro tamanho saem)."""
+    _RASCUNHOS[:] = [i for i in _RASCUNHOS if i.size() == imagem.size()][: RASCUNHOS_GUARDADOS - 1] + [imagem]
 
 
 def _engrossar(imagem: QImage, largura: float) -> QImage:
@@ -133,6 +151,7 @@ def _engrossar(imagem: QImage, largura: float) -> QImage:
         for dx, dy in lugares:
             q.drawImage(QPointF(round(dx), round(dy)) if raio >= 1 else QPointF(dx, dy), imagem)
         q.end()
+        _devolver(imagem)
         imagem, tem = nova, tem + 2 * raio
     return imagem
 
@@ -203,6 +222,9 @@ class PincelDoTraco:
         chave = (versao, t.m11(), t.m22(), t.dx(), t.dy(), x0, y0, tamanho, dpr)
         if self._guardada is None or self._guardada[0] != chave:
             comeco = time.perf_counter()
+            if self._guardada is not None:
+                _devolver(self._guardada[1])
+                self._guardada = None
             imagem = compor(t, dpr, (x0, y0), tamanho)
             imagem.setDevicePixelRatio(dpr)
             self._guardada = (chave, imagem, QPointF(x0 / dpr, y0 / dpr))
@@ -228,6 +250,11 @@ class PincelDoTraco:
         imagem = _imagem(tamanho)
         if a.desenho == "area":
             self._pintar_a_area(imagem, g)
+        elif item.ciclos is not None and a.desenho != "envoltoria" and not a.tracejado:
+            x, um, outro, opacidade = item.ciclos
+            x = x * t.m11() * dpr + t.dx() * dpr - canto[0]
+            um, outro = ((v * t.m22() + t.dy()) * dpr - canto[1] for v in (um, outro))
+            self._pintar_colunas(imagem, x, np.minimum(um, outro), np.maximum(um, outro), self.cor, opacidade)
         self._nucleo(imagem, g, self.cor, a.espessura * dpr)
         if a.desenho in COM_MARCADORES:
             self._pintar_os_marcadores(imagem, item, t, dpr, canto)
@@ -246,6 +273,7 @@ class PincelDoTraco:
             q = QPainter(por_baixo)
             q.drawImage(0, 0, imagem)
             q.end()
+            _devolver(imagem)
             return por_baixo
         return imagem
 
@@ -333,6 +361,12 @@ class PincelDoTraco:
         ha = np.isfinite(alto) & np.isfinite(baixo) & (baixo >= alto)
         if not ha.any():
             return
+        if largura <= 1.0 and ha.all() and (caminho := em_degraus(x, alto, baixo)) is not None:
+            q = QPainter(imagem)
+            q.setOpacity(opacidade)
+            q.fillPath(caminho, cor)
+            q.end()
+            return
         y = np.empty(2 * int(ha.sum()))
         y[0::2], y[1::2] = alto[ha], np.maximum(baixo[ha], alto[ha] + 1.0)
         np.clip(y, -8.0, imagem.height() + 8.0, out=y)
@@ -367,9 +401,11 @@ class PincelDoTraco:
             q.drawPath(fn.arrayToQPath(np.asarray(x), np.asarray(y), connect="finite"))
         q.end()
         if carimbar:
+            grossa = _engrossar(alvo, largura)
             q = QPainter(imagem)
-            q.drawImage(0, 0, _engrossar(alvo, largura))
+            q.drawImage(0, 0, grossa)
             q.end()
+            _devolver(grossa)
 
     def _pintar_a_area(self, imagem: QImage, g: Geometria) -> None:
         """Do traço ao zero, uma coluna por pixel."""

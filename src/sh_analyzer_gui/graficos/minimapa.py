@@ -18,7 +18,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from ..dados.consulta import Envoltoria, aplicar_afim, consultar
+from ..dados.consulta import Envoltoria, aplicar_afim, colunas_do_ciclo, consultar, envoltoria_de_ciclos
 from ..dados.piramide import Piramide
 from ..tema.aplicar import aparencia
 from ..tema.tokens import Tema
@@ -119,9 +119,16 @@ class Minimapa(QWidget):
         topo = MARGEM + (y1 - maximos[finitos]) * escala_y
         base = np.maximum(MARGEM + (y1 - minimos[finitos]) * escala_y, topo + 1.0 / dpr)
         p = QPainter(mapa)
-        caneta = QPen(QColor(t.borda_forte), 1.0 / dpr)
+        caneta = QPen(QColor(t.borda_forte), 1.0)  # a cosmética é em pixels do dispositivo
         caneta.setCosmetic(True)
         p.setPen(caneta)
+        colunas, forca = colunas_do_ciclo(float(bordas[-1] - bordas[0]) / len(consulta) / taxa)
+        if forca > 0 and finitos.all():  # a envoltória de um ciclo inteiro, atrás (GRA-01)
+            de_baixo, de_cima = envoltoria_de_ciclos(minimos, maximos, colunas)
+            p.setOpacity(0.35 * forca)
+            y = np.column_stack([MARGEM + (y1 - de_cima) * escala_y, MARGEM + (y1 - de_baixo) * escala_y]).ravel()
+            p.drawPath(fn.arrayToQPath(np.repeat(x, 2), y, connect="pairs"))
+            p.setOpacity(1.0)
         p.drawPath(fn.arrayToQPath(np.repeat(x, 2), np.column_stack([topo, base]).ravel(), connect="pairs"))
         p.end()
         return mapa

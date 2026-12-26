@@ -185,3 +185,15 @@ def test_parado_o_desenho_e_guardado_e_no_arrasto_o_caro_sai_fino(grafico, qtbot
 def test_a_de_fabrica_nao_passa_pelo_pincel(grafico, qtbot):
     item = _por(grafico, np.zeros(1000), (0.0, 0.9), cor="#00ff00", ordem=1)
     assert item._pincel is None
+
+
+def test_o_orcamento_do_quadro_e_dos_tracos_juntos(grafico, qtbot):
+    """Um traço que caberia sozinho sai fino no arrasto quando os outros da tela já gastaram o quadro."""
+    t = np.arange(20_000) / TAXA
+    itens = [_por(grafico, k + 5 * np.sin(2 * np.pi * 5 * t), (0.0, 0.7), espessura=3) for k in range(3)]
+    _pixels(grafico, qtbot)
+    for item in itens:
+        item._pincel.custo_ms = pincel.ORCAMENTO_MS / 2
+    assert itens[0]._passa_do_orcamento()
+    itens[2].setVisible(False)
+    assert not itens[0]._passa_do_orcamento()  # só os que estão na tela contam

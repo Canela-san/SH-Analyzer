@@ -112,6 +112,52 @@ def _reduzir_em(
     return np.minimum.reduceat(minimos, inicios), np.maximum.reduceat(maximos, inicios)
 
 
+PERIODO_DA_REDE_S = 1 / 45
+"""O ciclo mais longo da rede (o de 60 e o de 50 Hz cabem nele, com folga)."""
+
+
+def envoltoria_de_ciclos(minimos: np.ndarray, maximos: np.ndarray, colunas: int) -> tuple[np.ndarray, np.ndarray]:
+    """A envoltória de verdade de um sinal que oscila (GRA-01): o mínimo e o máximo de cada coluna, com os vales entre um
+    pico e outro cheios quando cabem em ``colunas`` (as de um ciclo).
+
+    Com meio ciclo ou menos em cada coluna, umas pegam o pico e outras não, e a captura inteira parece modulada. A conta é a
+    do fechamento: o maior das ``colunas`` em volta e, desse, o menor. Os picos dos ciclos se juntam, e um pico isolado
+    continua do tamanho dele (só o maior o alargaria)."""
+    return _fechar(minimos, colunas, np.fmin, np.fmax), _fechar(maximos, colunas, np.fmax, np.fmin)
+
+
+def colunas_do_ciclo(duracao_s: float) -> tuple[int, float]:
+    """Quantas colunas de ``duracao_s`` cobrem um ciclo da rede, e quanto a faixa da envoltória aparece (de 0 a 1): inteira
+    até 6 colunas por ciclo, e nada de 12 em diante, quando já se vê a onda. Uma coluna que cobre um ciclo não precisa
+    dela."""
+    if duracao_s <= 0 or duracao_s >= PERIODO_DA_REDE_S:
+        return 0, 0.0
+    por_ciclo = 1 / 60 / duracao_s
+    return int(np.ceil(PERIODO_DA_REDE_S / duracao_s)), float(np.clip((12 - por_ciclo) / 6, 0.0, 1.0))
+
+
+def _fechar(valores: np.ndarray, colunas: int, abre: np.ufunc, volta: np.ufunc) -> np.ndarray:
+    colunas = min(colunas, len(valores))
+    if colunas < 2:
+        return valores
+    folga = colunas - 1
+    # Fora da tela, o sinal continua: a borda repetida por espelho não cria um vale nela.
+    dobrado = np.concatenate([valores[:folga][::-1], valores, valores[-folga:][::-1]])
+    for conta in (abre, volta):
+        dobrado = _corrido(dobrado, colunas, conta)
+    return dobrado
+
+
+def _corrido(valores: np.ndarray, janela: int, conta: np.ufunc) -> np.ndarray:
+    """A ``conta`` em cada ``janela`` seguida, dobrando o tamanho a cada volta: ``log2(janela)`` contas por vetor."""
+    tem = 1
+    while tem < janela:
+        anda = min(tem, janela - tem)
+        valores = conta(valores[:-anda], valores[anda:])
+        tem += anda
+    return valores
+
+
 def aplicar_afim(
     consulta: Amostras | Envoltoria, escala: float = 1.0, deslocamento: float = 0.0
 ) -> Amostras | Envoltoria:
