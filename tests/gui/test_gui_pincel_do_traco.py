@@ -8,9 +8,11 @@ pytest.importorskip("pytestqt")
 
 import pyqtgraph as pg  # noqa: E402
 from pyqtgraph import functions as fn  # noqa: E402
+from PySide6.QtGui import QColor, QImage, QPainter  # noqa: E402
 from sh_analyzer_gui.dados.aparencia_do_traco import AparenciaDoTraco  # noqa: E402
 from sh_analyzer_gui.dados.piramide import construir  # noqa: E402
 from sh_analyzer_gui.graficos import pincel_do_traco as pincel  # noqa: E402
+from sh_analyzer_gui.graficos import traco_lod  # noqa: E402
 from sh_analyzer_gui.graficos.traco_lod import ESPERA_DE_PARAR_MS, TracoLOD  # noqa: E402
 
 TAXA = 1000.0
@@ -119,8 +121,9 @@ def test_as_hastes_e_a_area_vao_ate_o_zero(grafico, qtbot):
 
 @pytest.mark.parametrize("traco", ["tracejado", "traco_ponto"])
 @pytest.mark.parametrize("pontos_na_tela", [100, 600, 20_000])
-def test_o_tracejado_nao_corre_no_arrasto(grafico, qtbot, traco, pontos_na_tela):
+def test_o_tracejado_nao_corre_no_arrasto(grafico, qtbot, monkeypatch, traco, pontos_na_tela):
     """Andar a janela 40 px leva o desenho 40 px, com cada traço no mesmo lugar do sinal."""
+    monkeypatch.setattr(traco_lod, "ORCAMENTO_MS", 1e9)  # numa máquina ocupada, o desenho não sai fino
     t = np.arange(80_000) / TAXA
     largura = pontos_na_tela / TAXA
     sinal = 5 * np.sin(2 * np.pi * t / largura)
@@ -197,3 +200,38 @@ def test_o_orcamento_do_quadro_e_dos_tracos_juntos(grafico, qtbot):
     assert itens[0]._passa_do_orcamento()
     itens[2].setVisible(False)
     assert not itens[0]._passa_do_orcamento()  # só os que estão na tela contam
+
+
+def test_a_linha_grossa_em_pedacos_e_a_mesma_de_uma_vez(qapp):
+    """Os pedaços se encontram nas pontas redondas: sem emendas, e com o buraco dos dados."""
+    x = np.linspace(5, 395, 90)
+    y = 100 + 60 * np.sin(x / 15) + np.random.default_rng(1).normal(size=90) * 5
+    y[40:44] = np.nan
+    imagens = []
+    for em_pedacos in (True, False):
+        imagem = QImage(400, 200, QImage.Format.Format_ARGB32_Premultiplied)
+        imagem.fill(0)
+        q = QPainter(imagem)
+        q.setRenderHint(QPainter.RenderHint.Antialiasing)
+        q.setPen(pincel._caneta(QColor("#7dd3fc"), 5.0))
+        if em_pedacos:
+            pincel._aos_pedacos(q, x, y)
+        else:
+            for a, b in ((0, 40), (44, 90)):
+                q.drawPolyline(pincel._poligono(x[a:b], y[a:b]))
+        q.end()
+        imagens.append(np.frombuffer(imagem.constBits(), np.uint8).reshape(200, 400, 4)[..., 3].astype(int))
+    diferem = np.count_nonzero(abs(imagens[0] - imagens[1]) > 40)
+    assert diferem < 0.01 * np.count_nonzero(imagens[1])
+
+
+def test_a_borda_ingreme_da_envoltoria_continua_ligada(grafico, qtbot):
+    """De longe, com um pedaço de ciclo em cada coluna, a borda salta: pintada em colunas, sem buraco entre elas."""
+    alto, baixo = pincel._borda_em_colunas(np.array([10.0, 50.0, 20.0, np.nan, 5.0]))
+    assert alto.tolist() == [10.0, 30.0, 20.0, pytest.approx(np.nan, nan_ok=True), 5.0] and baixo[1] == 50.0
+    assert baixo[0] == alto[1] and baixo[2] == 35.0  # cada uma chega aonde a vizinha começa
+    t = np.arange(40_000) / TAXA
+    _por(grafico, 8 * np.sin(2 * np.pi * 5 * t), (0.0, 8 / 5 * 5), desenho="envoltoria", espessura=2)
+    p = _pixels(grafico, qtbot)
+    acesas = p[..., 2] > 150
+    assert acesas[:, 20:380].any(axis=0).all()

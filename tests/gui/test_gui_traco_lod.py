@@ -185,7 +185,7 @@ def test_nan_interrompe_o_desenho_sem_quebrar(qtbot, grafico):
     x[100_000:150_000] = np.nan
     traco = colocar(grafico, x)
     imagem = pixels(mostrar(qtbot, grafico, traco, 0, len(x), -6, 6))
-    assert traco._colunas is not None
+    assert traco._pares is not None
     meio = imagem.shape[1] * 125_000 // len(x)
     assert not (imagem[:, meio - 3 : meio + 3] > 64).any()  # o buraco fica vazio
     traco.getViewBox().setRange(xRange=(99_990, 100_010), padding=0)

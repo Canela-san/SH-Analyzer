@@ -12,7 +12,7 @@ pytest.importorskip("pytestqt")
 import pyqtgraph as pg  # noqa: E402
 from capturas_sinteticas import escrever_bin  # noqa: E402
 from PySide6.QtCore import QPointF, QRectF  # noqa: E402
-from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath  # noqa: E402
+from PySide6.QtGui import QColor, QImage, QPainter  # noqa: E402
 from sh_analyzer_gui.dados.piramide import construir  # noqa: E402
 from sh_analyzer_gui.graficos.medidor_de_quadros import MedidorDeQuadros, resumir  # noqa: E402
 from sh_analyzer_gui.graficos.traco_lod import TracoLOD  # noqa: E402
@@ -123,11 +123,11 @@ def test_uma_tira_estreita_desenha_so_as_colunas_dela_e_igual(qtbot, faixa):
         tira = _pintar(item, QRectF(x0, 0, largura, 300))
         np.testing.assert_array_equal(tira[:, x0 : x0 + largura], inteiro[:, x0 : x0 + largura])
         assert not (tira[:, : x0 - 1] & 0xFFFFFF).any()
-    assert item._colunas is not None
-    colunas, _topo = item._expostas(item._colunas, QRectF(0.5, -1e6, 0.001, 2e6))
-    assert 0 < colunas.elementCount() < 0.05 * item._colunas.elementCount()
-    fora, _ = item._expostas(item._colunas, QRectF(5.0, 0, 0.001, 1))
-    assert isinstance(fora, QPainterPath) and fora.elementCount() == 0
+    assert item._pares is not None
+    x, y, _topo = item._expostas(QRectF(0.5, -1e6, 0.001, 2e6))
+    assert 0 < len(x) == len(y) < 0.05 * len(item._pares[0])
+    x, _y, _topo = item._expostas(QRectF(5.0, 0, 0.001, 1))
+    assert len(x) == 0
 
 
 def test_o_tempo_dos_quadros(com_captura, qtbot, tmp_path, monkeypatch):

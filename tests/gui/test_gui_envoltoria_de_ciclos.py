@@ -8,10 +8,11 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
 import pyqtgraph as pg  # noqa: E402
-from PySide6.QtGui import QColor, QImage, QPainter  # noqa: E402
+from PySide6.QtCore import QRect  # noqa: E402
+from PySide6.QtGui import QColor, QImage, QPainter, QPdfWriter  # noqa: E402
 from sh_analyzer_gui.dados.consulta import colunas_do_ciclo, envoltoria_de_ciclos  # noqa: E402
 from sh_analyzer_gui.dados.piramide import construir  # noqa: E402
-from sh_analyzer_gui.graficos.colunas import em_degraus  # noqa: E402
+from sh_analyzer_gui.graficos import colunas  # noqa: E402
 from sh_analyzer_gui.graficos.traco_lod import TracoLOD  # noqa: E402
 
 FS, SEGUNDOS = 100_000.0, 5.0
@@ -47,13 +48,13 @@ def vista(qtbot):
 def test_a_captura_inteira_nao_parece_modulada(vista, largura):
     vista.vista.resize(largura, 400)
     item = vista(_rede())
-    colunas = item.consulta
-    assert np.ptp(colunas.maximos) > 25  # as colunas, sozinhas, sobem e descem
+    vistas = item.consulta
+    assert np.ptp(vistas.maximos) > 25  # as colunas, sozinhas, sobem e descem
     _x, minimos, maximos, opacidade = item.ciclos
     assert opacidade > 0
     dentro = slice(10, -10)  # nas pontas, a captura corta um ciclo no meio
     assert np.all(maximos[dentro] > 99) and np.all(minimos[dentro] < -99)  # a amplitude de verdade, em toda coluna
-    assert np.all(maximos >= colunas.maximos) and np.all(minimos <= colunas.minimos)
+    assert np.all(maximos >= vistas.maximos) and np.all(minimos <= vistas.minimos)
 
 
 def test_a_faixa_some_quando_ja_se_ve_a_onda(vista):
@@ -96,30 +97,91 @@ def test_a_cor_do_traco_e_inteira_numa_tela_a_200_por_cento(vista):
     assert set(np.unique(cores).tolist()) == {0, 0x7DD3FC}
 
 
-@pytest.mark.parametrize("ruido", [0.0, 1.0, 60.0])
-def test_o_poligono_pinta_os_mesmos_pixels_das_linhas(qapp, ruido):
-    sorteio, n = np.random.default_rng(3), 500
-    x = np.arange(n) + 0.5
-    alto, baixo = 80 + sorteio.normal(size=n) * ruido, 220 + sorteio.normal(size=n) * ruido
-    alto, baixo = np.minimum(alto, baixo), np.maximum(alto, baixo) + 1
-    imagens = []
-    for poligono in (False, True):
-        imagem = QImage(n, 300, QImage.Format.Format_RGB32)
-        imagem.fill(0)
-        p = QPainter(imagem)
-        if poligono:
-            p.fillPath(em_degraus(x, alto, baixo, sempre=True), QColor("#ffffff"))
-        else:
-            p.setPen(QColor("#ffffff"))
-            for a, b, c in zip(x, alto, baixo, strict=True):
-                p.fillRect(int(a), int(np.floor(b)), 1, int(np.floor(c) - np.floor(b)) + 1, QColor("#ffffff"))
+def _linha_por_linha(n: int, altura: int, colunas) -> QImage:
+    """O que as colunas pintam, pixel a pixel (a referência)."""
+    imagem = QImage(n, altura, QImage.Format.Format_RGB32)
+    imagem.fill(0)
+    p = QPainter(imagem)
+    for x, a, b in colunas:
+        p.fillRect(int(np.floor(x)), int(np.floor(a)), 1, int(np.floor(b) - np.floor(a)) + 1, QColor("#7dd3fc"))
+    p.end()
+    return imagem
+
+
+@pytest.mark.parametrize("passo", [1, 2, 4])
+@pytest.mark.parametrize(
+    "ruido, altura, jeito", [(0, 140, "em_degraus"), (60, 140, "_mascara"), (300, 200, None), (30, 3, "_linhas")]
+)
+@pytest.mark.parametrize("recorte", [None, QRect(40, 30, 333, 171)])
+def test_as_colunas_pintam_os_mesmos_pixels_uma_a_uma(qapp, monkeypatch, passo, ruido, altura, jeito, recorte):
+    """O polígono (o contorno liso), a máscara (o picado, também com o que sai da tela) e as linhas (as curtas)."""
+    usado = [] if jeito else ["qualquer um"]
+    if jeito:
+        original = getattr(colunas, jeito)
+        monkeypatch.setattr(colunas, jeito, lambda *a: usado.append(1) or original(*a))
+    sorteio, n = np.random.default_rng(3), 500 // passo
+    x = (np.arange(n) + 0.5) * passo
+    um = 80 + sorteio.normal(size=n) * ruido
+    outro = um + altura + (abs(sorteio.normal(size=n)) * ruido if altura > 5 else 0)
+    alto, baixo = np.minimum(um, outro), np.maximum(um, outro) + 1
+    falta = slice(100, 104) if ruido else slice(0)  # um buraco nos dados
+    alto[falta] = np.nan
+    imagem = QImage(500, 300, QImage.Format.Format_RGB32)
+    imagem.fill(0)
+    p = QPainter(imagem)
+    if recorte is not None:
+        p.setClipRect(recorte)
+    assert colunas.pintar_as_colunas(p, x, alto, baixo, QColor("#7dd3fc"), passo) and usado
+    p.end()
+    inteiras = [c for c in zip(x, alto, baixo, strict=True) if np.isfinite(c[1])]
+    certa = _linha_por_linha(500, 300, [(c[0] - passo / 2 + k, *c[1:]) for c in inteiras for k in range(passo)])
+    if recorte is not None:
+        assert imagem.copy(recorte) == certa.copy(recorte)
+        inteira = QImage(imagem)
+        p = QPainter(inteira)
+        p.fillRect(recorte, QColor("black"))
         p.end()
-        imagens.append(imagem)
-    assert imagens[0] == imagens[1]
-    assert (em_degraus(x, alto, baixo) is None) == (ruido > 30)  # picado, as linhas custam menos
+        vazia = QImage(500, 300, QImage.Format.Format_RGB32)
+        vazia.fill(0)
+        assert inteira == vazia  # nada fora do recorte
+    else:
+        assert imagem == certa
 
 
 def test_duas_colunas_no_mesmo_pixel_guardam_os_dois_extremos(qapp):
-    caminho = em_degraus(np.array([10.2, 10.8, 11.5]), np.array([50.0, 20.0, 50.0]), np.array([60.0, 55.0, 60.0]), True)
-    caixa = caminho.boundingRect()
-    assert (caixa.left(), caixa.right(), caixa.top(), caixa.bottom()) == (10.0, 12.0, 20.0, 61.0)
+    imagem = QImage(20, 80, QImage.Format.Format_RGB32)
+    imagem.fill(0)
+    p = QPainter(imagem)
+    x, alto, baixo = np.array([10.2, 10.8, 13.5]), np.array([50.0, 20.0, 40.0]), np.array([60.0, 55.0, 60.0])
+    colunas.pintar_as_colunas(p, x, alto, baixo, QColor("#7dd3fc"))
+    p.end()
+    assert imagem == _linha_por_linha(20, 80, [(10, 20, 60), (13, 40, 60)])
+
+
+def test_num_pdf_as_colunas_continuam_linhas(qapp, tmp_path):
+    escritor = QPdfWriter(str(tmp_path / "c.pdf"))
+    p = QPainter(escritor)
+    x = np.arange(9) + 0.5
+    assert not colunas.pintar_as_colunas(p, x, x, x + 5, QColor("#7dd3fc"))
+    p.end()
+
+
+def test_numa_tela_com_escala_o_arrasto_caro_usa_colunas_largas(vista, qtbot, monkeypatch):
+    """A 200 %, o quadro que não cabe no orçamento sai com colunas mais largas, com a mesma faixa atrás; parou, volta."""
+    item = vista(_rede())
+    monkeypatch.setattr(TracoLOD, "_colunas_visiveis", lambda self: setattr(self, "_dpr", 2.0) or 2556)
+    item.recalcular()
+    faixa, inteiras = item.ciclos[3], len(item.consulta)
+    vista.vista.setXRange(0.0, SEGUNDOS + 0.01, padding=0)
+    item._parou.setInterval(60_000)  # a espera para voltar não corre contra o teste
+    consultas = item.recalculos
+    qtbot.waitUntil(lambda: item.recalculos > consultas, timeout=2_000)
+    assert item._andando and item._passo == 1  # cabe no quadro
+    item._custo_ms = 99.0
+    vista.vista.setXRange(0.0, SEGUNDOS + 0.02, padding=0)
+    qtbot.waitUntil(lambda: item._passo == 3, timeout=2_000)
+    assert len(item.consulta) == pytest.approx(inteiras / 3, abs=2)
+    vista.vista.viewport().repaint()
+    assert item.ciclos[3] == pytest.approx(faixa, rel=0.02) and item.custo_ms == 99.0  # o do desenho inteiro
+    item._voltou_a_parar()
+    assert item._passo == 1 and len(item.consulta) == pytest.approx(inteiras, abs=2)

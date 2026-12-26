@@ -41,6 +41,7 @@ levada para o tempo dele, e o desenho (e a distância do clique) passa pela tran
 from __future__ import annotations
 
 import math
+import time
 import weakref
 
 import numpy as np
@@ -61,7 +62,7 @@ from ..dados.consulta import (
 from ..dados.piramide import Piramide
 from .antes_da_pintura import consultar_antes_de_pintar
 from .clique import distancia_a_colunas, distancia_a_linha
-from .colunas import em_degraus
+from .colunas import pintar_as_colunas
 from .diagnostico import anotar_faixa
 from .pincel_do_traco import ORCAMENTO_MS, PincelDoTraco
 
@@ -148,8 +149,10 @@ def _segmentos_de_coluna(
     return x, y
 
 
-_COM_PINCEL: weakref.WeakSet[TracoLOD] = weakref.WeakSet()
-"""Os traços com aparência própria: o orçamento do quadro é dos que estão juntos numa tela."""
+_TRACOS: weakref.WeakSet[TracoLOD] = weakref.WeakSet()
+"""Todos os traços: o orçamento do quadro é dos que estão juntos numa tela."""
+ESCALA_DAS_COLUNAS_LARGAS = 1.5
+"""A escala da tela a partir da qual as colunas de um pixel e meio (lógico), enquanto a janela anda, não se notam."""
 
 
 class TracoLOD(pg.GraphicsObject):
@@ -194,7 +197,6 @@ class TracoLOD(pg.GraphicsObject):
         self.nome = nome
         self._cor = QColor(cor)
         self._consulta: Amostras | Envoltoria | None = None
-        self._colunas: QPainterPath | None = None  # as linhas verticais da envoltória (aos pares)
         # O espectro (VIS-02): a faixa mín/máx com esta opacidade e, por cima, a linha dos máximos de cada coluna, em
         # cor cheia. Sem ela (o tempo), as colunas em cor cheia.
         self.faixa_translucida = faixa_translucida
@@ -219,6 +221,9 @@ class TracoLOD(pg.GraphicsObject):
         self._pincel: PincelDoTraco | None = None
         self._andando = False  # a janela mudou há pouco: um traço caro sai fino até ela parar
         self._parou: QTimer | None = None
+        self._passo = 1  # a largura de cada coluna, em pixels do dispositivo
+        self._custo_ms = 0.0
+        _TRACOS.add(self)
         self._trocar_o_pincel()
 
     # ------------------------------------------------------------------ propriedades
@@ -248,19 +253,21 @@ class TracoLOD(pg.GraphicsObject):
     def _trocar_o_pincel(self) -> None:
         simples = self._aparencia.simples
         self._pincel = None if simples else PincelDoTraco(self._aparencia, self._cor, self._fundo)
-        (_COM_PINCEL.discard if simples else _COM_PINCEL.add)(self)
+
+    @property
+    def custo_ms(self) -> float:
+        """O tempo do último desenho inteiro dele (o fino e o de colunas largas não contam)."""
+        return self._custo_ms if self._pincel is None else self._pincel.custo_ms
 
     def _passa_do_orcamento(self) -> bool:
-        """Se os traços com pincel desta tela, somados, custam mais do que cabe num quadro."""
+        """Se os traços desta tela, somados, custam mais do que cabe num quadro."""
         cena = self.scene()
-        juntos = (
-            t._pincel.custo_ms for t in _COM_PINCEL if t._pincel is not None and t.scene() is cena and t.isVisible()
-        )
-        return sum(juntos) > ORCAMENTO_MS
+        return sum(t.custo_ms for t in _TRACOS if t.scene() is cena and t.isVisible()) > ORCAMENTO_MS
 
     def _afinar_enquanto_anda(self) -> None:
-        """A janela mudou: o próximo quadro de um traço caro sai fino, e o desenho dele volta 120 ms depois da última."""
-        if self._pincel is None:
+        """A janela mudou: se os traços da tela não cabem no quadro, o próximo sai mais simples (fino, e com as colunas
+        mais largas numa tela com escala), e o desenho inteiro volta 120 ms depois da última mudança."""
+        if self._pincel is None and self._dpr < ESCALA_DAS_COLUNAS_LARGAS:
             return
         if self._parou is None:
             self._parou = QTimer(self)
@@ -272,6 +279,8 @@ class TracoLOD(pg.GraphicsObject):
 
     def _voltou_a_parar(self) -> None:
         self._andando = False
+        if self._passo > 1:
+            self.recalcular()
         self.update()
 
     def definir_afim(self, escala: float, deslocamento: float) -> None:
@@ -468,14 +477,18 @@ class TracoLOD(pg.GraphicsObject):
         _, _, ky, _ = self._escala_propria()
         x0, x1 = self.janela_do_traco(x0, x1)  # a janela visível no tempo do traço
         colunas = self._colunas_visiveis()
+        larga = self._andando and self._dpr >= ESCALA_DAS_COLUNAS_LARGAS and self._passa_do_orcamento()
+        self._passo = round(1.5 * self._dpr) if larga else 1
         inicio = (x0 - self._origem) * self._taxa
         fim = (x1 - self._origem) * self._taxa + 1
         consulta = aplicar_afim(
-            consultar(self._piramide, self._amostras, inicio, fim, colunas), self._escala, self._deslocamento
+            consultar(self._piramide, self._amostras, inicio, fim, math.ceil(colunas / self._passo)),
+            self._escala,
+            self._deslocamento,
         )
         self.recalculos += 1
         self._consulta = consulta
-        self._colunas, self._topo, self._linhas, self._pontos = None, None, [], False
+        self._topo, self._linhas, self._pontos = None, [], False
         self._pares = self._pontos_do_topo = self.ciclos = None
         if isinstance(consulta, Envoltoria) and len(consulta):
             centros = self._origem + (consulta.bordas[:-1] + consulta.bordas[1:] - 1) / (2 * self._taxa)
@@ -483,15 +496,14 @@ class TracoLOD(pg.GraphicsObject):
             # viewPixelSize do PyQtGraph mapeia pontos pela matriz em Python e custava 0,23 ms por traço e quadro.
             altura_pixel = abs(y1 - y0) / max(vb.height(), 1.0) / self._dpr / abs(ky)
             x, y = _segmentos_de_coluna(centros, consulta.minimos, consulta.maximos, altura_pixel)
-            # Sem a conferência de finitos: os segmentos já saem sem NaN (as colunas vazias ficam de fora).
-            self._colunas = fn.arrayToQPath(x, y, connect="pairs", finiteCheck=False) if len(x) else None
-            self._pares = (x, y)
+            self._pares = (x, y) if len(x) else None
             self._achar_os_ciclos(consulta, centros)
             if self.faixa_translucida is not None and len(x):
                 # O máximo de cada coluna, ligado ao da seguinte (as colunas vazias cortam a linha).
                 self._topo = fn.arrayToQPath(centros, consulta.maximos, connect="finite")
                 self._pontos_do_topo = (centros, consulta.maximos)
         elif isinstance(consulta, Amostras) and len(consulta):
+            self._custo_ms = 0.0  # poucos pontos: não pesa no quadro
             x = self._origem + consulta.indices / self._taxa
             self._linhas = [(x[a:b], consulta.valores[a:b]) for a, b in _trechos_finitos(consulta.valores)]
             pixels_por_amostra = colunas / max((x1 - x0) * self._taxa, 1e-12)
@@ -504,7 +516,8 @@ class TracoLOD(pg.GraphicsObject):
         if self.faixa_translucida is not None:
             return
         duracao = float(consulta.bordas[-1] - consulta.bordas[0]) / len(consulta) / self._taxa
-        colunas, forca = colunas_do_ciclo(duracao)
+        colunas = colunas_do_ciclo(duracao)[0]
+        forca = colunas_do_ciclo(duracao / self._passo)[1]  # a mesma com a coluna larga: a faixa não pisca no arrasto
         if forca <= 0:
             return
         minimos, maximos = envoltoria_de_ciclos(consulta.minimos, consulta.maximos, colunas)
@@ -515,32 +528,37 @@ class TracoLOD(pg.GraphicsObject):
 
     # ------------------------------------------------------------------ o desenho
 
-    def _expostas(self, colunas: QPainterPath, exposto: QRectF | None) -> tuple[QPainterPath, QPainterPath | None]:
-        """As colunas e o topo que caem em ``exposto``: um cursor, a mira ou a borda da seleção que anda repinta uma
-        tira estreita, e não vale percorrer o traço inteiro por ela. Numa tira larga, os caminhos já prontos."""
-        if exposto is None or self._pares is None or self._consulta is None:
-            return colunas, self._topo
+    def _expostas(self, exposto: QRectF | None) -> tuple[np.ndarray, np.ndarray, QPainterPath | None]:
+        """As colunas (aos pares) e o topo que caem em ``exposto``: um cursor, a mira ou a borda da seleção que anda repinta
+        uma tira estreita, e não vale percorrer o traço inteiro por ela. Numa tira larga, tudo."""
+        assert self._pares is not None
         x, y = self._pares
-        if not len(x) or exposto.width() > FRACAO_EXPOSTA * (x[-1] - x[0]):
-            return colunas, self._topo
+        if exposto is None or exposto.width() > FRACAO_EXPOSTA * (x[-1] - x[0]):
+            return x, y, self._topo
         folga = 3 * (x[-1] - x[0]) / len(x) * 2  # três colunas de cada lado: a caneta e a ligação com a vizinha
         limites = (exposto.left() - folga, exposto.right() + folga)
         a, b = np.searchsorted(x, limites)
         a, b = a - a % 2, b + b % 2
-        colunas = fn.arrayToQPath(x[a:b], y[a:b], connect="pairs", finiteCheck=False) if b > a else QPainterPath()
-        if self._topo is None or self._pontos_do_topo is None:
-            return colunas, self._topo
-        centros, maximos = self._pontos_do_topo
-        a, b = np.searchsorted(centros, limites)
-        topo = fn.arrayToQPath(centros[a:b], maximos[a:b], connect="finite") if b > a else QPainterPath()
-        return colunas, topo
+        topo = self._topo
+        if topo is not None and self._pontos_do_topo is not None:
+            centros, maximos = self._pontos_do_topo
+            c, d = np.searchsorted(centros, limites)
+            topo = fn.arrayToQPath(centros[c:d], maximos[c:d], connect="finite") if d > c else QPainterPath()
+        return x[a:b], y[a:b], topo
+
+    @staticmethod
+    def _uma_linha_por_coluna(p: QPainter, caneta: QPen, x: np.ndarray, y: np.ndarray) -> None:
+        """Os segmentos já saem sem NaN (as colunas vazias ficam de fora): sem a conferência de finitos."""
+        p.setPen(caneta)
+        if len(x):
+            p.drawPath(fn.arrayToQPath(x, y, connect="pairs", finiteCheck=False))
 
     def paint(self, p: QPainter, opcao=None, *args) -> None:
         self.pinturas += 1
-        if self._colunas is None and not self._linhas:
+        if self._pares is None and not self._linhas:
             return
         if (pincel := self._pincel) is not None:
-            if not (self._andando and self._passa_do_orcamento()):
+            if self._passo == 1 and not (self._andando and self._passa_do_orcamento()):
                 pincel.pintar(p, self)
                 if self._aparencia.nome_na_curva:
                     pincel.pintar_o_nome(p, self, self.ponta_visivel())
@@ -548,38 +566,8 @@ class TracoLOD(pg.GraphicsObject):
             p.setOpacity(p.opacity() * self._aparencia.opacidade)
         caneta = QPen(self._cor, 1.0)  # a cosmética já é em pixels do dispositivo: 1, em qualquer escala da tela
         caneta.setCosmetic(True)
-        if self._colunas is not None:
-            colunas, topo = self._expostas(self._colunas, opcao.exposedRect if opcao is not None else None)
-            # Sem antialiasing: cada linha cai no centro de um pixel e o pinta inteiro, sem borrar as vizinhas.
-            p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-            caneta.setCapStyle(Qt.PenCapStyle.SquareCap)
-            if topo is not None and self.faixa_translucida is not None:
-                faixa = QColor(self._cor)
-                faixa.setAlphaF(self.faixa_translucida)
-                caneta.setColor(faixa)
-                p.setPen(caneta)
-                p.drawPath(colunas)
-                caneta.setColor(self._cor)
-                p.setPen(caneta)
-                p.drawPath(topo)
-                return
-            if self.ciclos is not None:
-                x, minimos, maximos, opacidade = self.ciclos
-                faixa = QColor(self._cor)
-                faixa.setAlphaF(opacidade)
-                if not self._pintar_em_degraus(p, x, minimos, maximos, faixa):
-                    ha = np.isfinite(minimos) & np.isfinite(maximos)
-                    caneta.setColor(faixa)
-                    p.setPen(caneta)
-                    y = np.column_stack([minimos[ha], maximos[ha]]).ravel()
-                    p.drawPath(fn.arrayToQPath(np.repeat(x[ha], 2), y, connect="pairs", finiteCheck=False))
-                    caneta.setColor(self._cor)
-            if colunas is self._colunas and self._pares is not None:
-                x, y = self._pares
-                if self._pintar_em_degraus(p, x[0::2], y[0::2], y[1::2], self._cor):
-                    return
-            p.setPen(caneta)
-            p.drawPath(colunas)
+        if self._pares is not None:
+            self._pintar_a_envoltoria(p, caneta, opcao.exposedRect if opcao is not None else None)
             return
         # A linha e os pontos em pixels da tela (ver o começo do arquivo): a transformação da vista vai para o NumPy,
         # e o QPainter desenha sem ela. O recorte da caixa continua valendo (ele é da tela, não da transformação).
@@ -602,22 +590,50 @@ class TracoLOD(pg.GraphicsObject):
                 p.drawPoints(poligono)
         p.restore()
 
-    def _pintar_em_degraus(self, p: QPainter, x: np.ndarray, um: np.ndarray, outro: np.ndarray, cor: QColor) -> bool:
-        """As colunas em ``x``, de ``um`` a ``outro``, num polígono só, em pixels do dispositivo. ``False`` (nada pintado)
-        quando o contorno delas é picado e uma linha por coluna custa menos (``colunas.em_degraus``)."""
+    def _pintar_a_envoltoria(self, p: QPainter, caneta: QPen, exposto: QRectF | None) -> None:
+        comeco = time.perf_counter()
+        x, y, topo = self._expostas(exposto)
+        # Sem antialiasing: cada linha cai no centro de um pixel e o pinta inteiro, sem borrar as vizinhas.
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        caneta.setCapStyle(Qt.PenCapStyle.SquareCap)
+        if topo is not None and self.faixa_translucida is not None:
+            faixa = QColor(self._cor)
+            faixa.setAlphaF(self.faixa_translucida)
+            if not self._pintar_as_colunas(p, x[0::2], y[0::2], y[1::2], faixa):
+                caneta.setColor(faixa)
+                self._uma_linha_por_coluna(p, caneta, x, y)
+                caneta.setColor(self._cor)
+            p.setPen(caneta)
+            p.drawPath(topo)
+        else:
+            if self.ciclos is not None:
+                centros, minimos, maximos, opacidade = self.ciclos
+                faixa = QColor(self._cor)
+                faixa.setAlphaF(opacidade)
+                if not self._pintar_as_colunas(p, centros, minimos, maximos, faixa):
+                    ha = np.isfinite(minimos) & np.isfinite(maximos)
+                    caneta.setColor(faixa)
+                    pares = np.column_stack([minimos[ha], maximos[ha]]).ravel()
+                    self._uma_linha_por_coluna(p, caneta, np.repeat(centros[ha], 2), pares)
+                    caneta.setColor(self._cor)
+            if not self._pintar_as_colunas(p, x[0::2], y[0::2], y[1::2], self._cor):
+                self._uma_linha_por_coluna(p, caneta, x, y)
+        if self._passo == 1 and self._pares is not None and len(x) == len(self._pares[0]):
+            self._custo_ms = (time.perf_counter() - comeco) * 1e3
+
+    def _pintar_as_colunas(self, p: QPainter, x: np.ndarray, um: np.ndarray, outro: np.ndarray, cor: QColor) -> bool:
+        """As colunas em ``x``, de ``um`` a ``outro`` (``colunas.pintar_as_colunas``). ``False``: nada foi pintado."""
         t = p.transform()
         if t.m12() or t.m21():
             return False
         um, outro = (um * t.m22() + t.dy()) * self._dpr, (outro * t.m22() + t.dy()) * self._dpr
-        caminho = em_degraus((x * t.m11() + t.dx()) * self._dpr, np.minimum(um, outro), np.maximum(um, outro))
-        if caminho is None:
-            return False
+        x = (x * t.m11() + t.dx()) * self._dpr
         p.save()
         p.resetTransform()
         p.scale(1.0 / self._dpr, 1.0 / self._dpr)
-        p.fillPath(caminho, cor)
+        pintou = pintar_as_colunas(p, x, np.minimum(um, outro), np.maximum(um, outro), cor, self._passo)
         p.restore()
-        return True
+        return pintou
 
     def ponto_mais_proximo(self, x: float) -> QPointF | None:
         """O ponto desenhado mais perto do tempo ``x`` (para a dica de valor): o centro da coluna ou a amostra."""

@@ -230,7 +230,7 @@ def desenhar_ciclo(p: QPainter, area: QRectF, t: Tema, tempo: float, parado: boo
 
 
 _BINS = 240
-_FASES = [tuple(random.Random(7 + i).uniform(0, 2 * math.pi) for _ in range(3)) for i in range(_BINS)]
+_FASES = [random.Random(7 + i).uniform(0, 2 * math.pi) for i in range(_BINS)]
 
 
 def _sino(i: int, centro: float, largura: float) -> float:
@@ -255,11 +255,11 @@ def niveis_do_espectro(tempo: float) -> list[float]:
         min(
             0.95,
             _PARADO[i]
-            + 0.035 * (seno(a + fa) + 0.6 * seno(b + fb) + 0.8 * seno(c + fc)) / 2.4
+            + 0.035 * (seno(a + fase) + 0.6 * seno(b + fase) + 0.8 * seno(c + fase)) / 2.4
             + respira * _EMISSAO[i]
             + tom * _TOM[i],
         )
-        for i, (fa, fb, fc) in enumerate(_FASES)
+        for i, fase in enumerate(_FASES)
     ]
 
 
@@ -585,17 +585,22 @@ _FOSFORO_BASE = [
     math.sin(4 * math.pi * i / (_FOSFORO_PONTOS - 1)) + 0.18 * math.sin(12 * math.pi * i / (_FOSFORO_PONTOS - 1) + 0.4)
     for i in range(_FOSFORO_PONTOS)
 ]
-_SORTEIO = random.Random(11)
-_RUIDO = [_SORTEIO.gauss(0.0, 0.045) for _ in range(4099)]
+
+
+@lru_cache(maxsize=1)
+def _ruido() -> list[float]:
+    sorteio = random.Random(11)
+    return [sorteio.gauss(0.0, 0.045) for _ in range(4099)]
 
 
 def _passada_do_fosforo(area: QRectF, k: int) -> QPolygonF:
     """A onda da passada ``k``: a mesma base, com outro ruído e a ondulação do conversor na metade positiva."""
     n, pontos = _FOSFORO_PONTOS, []
-    comeco, ciclos = (k * 157) % (len(_RUIDO) - n), 23 + (k % 16) * 0.31
+    ruido = _ruido()
+    comeco, ciclos = (k * 157) % (len(ruido) - n), 23 + (k % 16) * 0.31
     for i, base in enumerate(_FOSFORO_BASE):
         u = 4 * math.pi * i / (n - 1)
-        v = base + _RUIDO[comeco + i]
+        v = base + ruido[comeco + i]
         if (seno := math.sin(u)) > 0:
             v += 0.07 * seno * math.sin(ciclos * u + 1.7 * k)
         pontos.append((area.left() + area.width() * i / (n - 1), area.center().y() - v * area.height() * 0.33))

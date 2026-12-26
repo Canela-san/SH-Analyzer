@@ -1,41 +1,61 @@
 """As colunas da envoltória em pixels do dispositivo: uma por pixel, do mínimo ao máximo dela.
 
-Uma linha vertical por coluna escreve na memória de cima a baixo, o pior jeito: a captura inteira a 200 % levava 15 ms por
-traço. Um polígono só, com o contorno em degraus de um pixel, pinta os mesmos pixels linha a linha, na metade do tempo. Mas
-ele custa pelos degraus: quando o contorno sobe e desce muito de uma coluna para a outra (o zoom do meio, com poucos ciclos
-na tela), as linhas verticais ganham. :func:`em_degraus` escolhe.
+O motor de desenho do Qt trata cada pixel de uma linha vertical como um pedaço à parte, e a captura inteira numa tela a
+200 % tem milhões deles. :func:`pintar_as_colunas` escolhe o jeito mais barato de pintar os mesmos pixels (medidos em
+26/12/2026, com 2800 por 1400 pixels do dispositivo):
+
+* **o polígono** (:func:`em_degraus`), um só, com o contorno em degraus de um pixel: o melhor com o contorno liso, porque
+  ele custa pelos degraus;
+* **a máscara** (:func:`_mascara`), uma imagem que o NumPy pinta comparando cada linha com o topo e a base das colunas:
+  custa pela área, 6 ms na tela inteira, e as linhas chegam a 22;
+* **as linhas**, uma por coluna: as melhores quando as colunas são curtas.
 """
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 from pyqtgraph import functions as fn
-from PySide6.QtGui import QPainterPath
+from pyqtgraph.Qt.internals import PrimitiveArray
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QPaintEngine, QPainter, QPainterPath, QPen
 
 DEGRAUS_POR_PIXEL = 0.04
-"""O polígono compensa enquanto o sobe e desce do contorno não passa disto da área das colunas (medido em 26/12/2026)."""
+"""O polígono compensa enquanto o sobe e desce do contorno não passa disto da área das colunas."""
+PREENCHIDO = 0.12
+"""A máscara compensa quando as colunas pintam mais do que esta parte da área que ela cobre."""
 FORA = 1 << 14
 """O que passa muito da tela é cortado: os números do rasterizador do Qt não vão além."""
+LINHAS_POR_VEZ = 64
+"""Quantas linhas da máscara por conta: cabem no cache do processador."""
+
+_rascunho: QImage | None = None
+"""A imagem da última máscara, para a próxima do mesmo tamanho: a memória nova custaria mais que a conta."""
 
 
-def em_degraus(x: np.ndarray, alto: np.ndarray, baixo: np.ndarray, sempre: bool = False) -> QPainterPath | None:
-    """O contorno das colunas em ``x``, de ``alto`` a ``baixo`` (``alto <= baixo``: o y desce na tela), em pixels.
-    ``None``: melhor uma linha por coluna (``sempre`` não pergunta)."""
-    if len(x) < 2 or not (np.isfinite(alto).all() and np.isfinite(baixo).all()):
-        return None
-    coluna = np.floor(x).astype(np.int64)
+def _por_pixel(x, alto, baixo, passo: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """O pixel (o múltiplo de ``passo``) de cada coluna, a primeira linha dela e a seguinte à última. Duas colunas no mesmo
+    pixel viram uma, de um extremo ao outro das duas."""
+    coluna = np.floor(x / passo).astype(np.int64) * passo
     topo = np.floor(np.clip(alto, -FORA, FORA))
     base = np.floor(np.clip(baixo, -FORA, FORA)) + 1.0
     passos = np.diff(coluna)
-    if not sempre:
-        sobe_e_desce = float(np.abs(np.diff(topo)).sum() + np.abs(np.diff(base)).sum())
-        if sobe_e_desce > DEGRAUS_POR_PIXEL * float((base - topo).sum()):
-            return None
-    if (passos <= 0).any():  # duas colunas no mesmo pixel: o pixel vai de um extremo ao outro das duas
+    if (passos <= 0).any():
         primeiras = np.flatnonzero(np.r_[True, passos > 0])
         topo, base = np.minimum.reduceat(topo, primeiras), np.maximum.reduceat(base, primeiras)
         coluna = coluna[primeiras]
-    bordas = np.r_[coluna, coluna[-1] + 1].astype(np.float64)
+    return coluna, topo, base
+
+
+def _e_lisa(topo: np.ndarray, base: np.ndarray) -> bool:
+    sobe_e_desce = float(np.abs(np.diff(topo)).sum() + np.abs(np.diff(base)).sum())
+    return sobe_e_desce <= DEGRAUS_POR_PIXEL * float((base - topo).sum())
+
+
+def em_degraus(coluna: np.ndarray, topo: np.ndarray, base: np.ndarray, passo: int = 1) -> QPainterPath:
+    """O contorno das colunas (as do :func:`_por_pixel`) num polígono só."""
+    bordas = np.r_[coluna, coluna[-1] + passo].astype(np.float64)
     ida = np.repeat(bordas, 2)[1:-1]
     xs = np.concatenate([ida, ida[::-1]])
     ys = np.concatenate([np.repeat(topo, 2), np.repeat(base, 2)[::-1]])
@@ -44,4 +64,108 @@ def em_degraus(x: np.ndarray, alto: np.ndarray, baixo: np.ndarray, sempre: bool 
     return caminho
 
 
-__all__ = ["em_degraus"]
+def _imagem(largura: int, altura: int) -> QImage:
+    global _rascunho
+    if _rascunho is not None and (_rascunho.width(), _rascunho.height()) == (largura, altura):
+        return _rascunho
+    nova = QImage(largura, altura, QImage.Format.Format_ARGB32_Premultiplied)
+    # Uma tira estreita (um cursor que passa) não tira a da tela inteira do lugar.
+    if _rascunho is None or 4 * largura * altura > _rascunho.width() * _rascunho.height():
+        _rascunho = nova
+    return nova
+
+
+def _linhas(p: QPainter, coluna, topo, base, cor: QColor, passo: int) -> None:
+    if passo == 1:
+        caneta = QPen(cor, 1.0)
+        caneta.setCosmetic(True)
+        caneta.setCapStyle(Qt.PenCapStyle.SquareCap)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        p.setPen(caneta)
+        ys = np.column_stack([topo + 0.5, base - 0.5]).ravel()
+        p.drawPath(fn.arrayToQPath(np.repeat(coluna + 0.5, 2), ys, connect="pairs", finiteCheck=False))
+        return
+    retangulos = PrimitiveArray(QRectF, 4)
+    retangulos.resize(len(coluna))
+    retangulos.ndarray()[:] = np.column_stack([coluna, topo, np.full(len(coluna), passo), base - topo])
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(cor)
+    p.drawRects(*retangulos.drawargs())
+
+
+def _mascara(p: QPainter, coluna, topo, base, cor: QColor, visivel: QRect, passo: int) -> None:
+    x0, largura, altura = visivel.left(), visivel.width(), visivel.height()
+    if passo > 1:
+        coluna = (coluna[:, None] + np.arange(passo)).ravel()
+        topo, base = np.repeat(topo, passo), np.repeat(base, passo)
+    dentro = (coluna >= x0) & (coluna < x0 + largura)
+    if not dentro.any():
+        return
+    # Sem coluna num pixel, o topo fica depois da base: nada a pintar nele.
+    primeira, ultima = np.full(largura, altura, np.int16), np.full(largura, -1, np.int16)
+    onde = coluna[dentro] - x0
+    primeira[onde] = np.clip(topo[dentro] - visivel.top(), 0, altura)
+    ultima[onde] = np.clip(base[dentro] - visivel.top() - 1, -1, altura - 1)
+    de, ate = int(primeira.min()), int(ultima.max()) + 1
+    if ate <= de:
+        return
+    alfa = cor.alpha()
+    r, g, b = ((c * alfa + 127) // 255 for c in (cor.red(), cor.green(), cor.blue()))
+    tinta = np.uint32(alfa << 24 | r << 16 | g << 8 | b)
+    imagem = _imagem(largura, altura)
+    pixels = np.frombuffer(imagem.bits(), np.uint32).reshape(altura, largura)
+    abaixo, acima = np.empty((LINHAS_POR_VEZ, largura), bool), np.empty((LINHAS_POR_VEZ, largura), bool)
+    for y in range(de, ate, LINHAS_POR_VEZ):
+        n = min(LINHAS_POR_VEZ, ate - y)
+        linhas = np.arange(y, y + n, dtype=np.int16)[:, None]
+        np.greater_equal(linhas, primeira, out=abaixo[:n])
+        np.less_equal(linhas, ultima, out=acima[:n])
+        np.logical_and(abaixo[:n], acima[:n], out=abaixo[:n])
+        np.multiply(abaixo[:n], tinta, out=pixels[y : y + n], dtype=np.uint32, casting="unsafe")
+    p.drawImage(QPoint(x0, visivel.top() + de), imagem, QRect(0, de, largura, ate - de))
+
+
+def _visivel(p: QPainter, coluna, topo, base, passo: int) -> QRect:
+    """O que dá para ver das colunas: o recorte do ``p`` (ou o dispositivo inteiro), em pixels."""
+    tudo = QRect(int(coluna[0]), int(topo.min()), int(coluna[-1] - coluna[0]) + passo, int(base.max() - topo.min()))
+    if p.hasClipping():
+        recorte = p.clipBoundingRect()
+        x0, y0 = math.floor(recorte.left() + 1e-6), math.floor(recorte.top() + 1e-6)
+        x1, y1 = math.ceil(recorte.right() - 1e-6), math.ceil(recorte.bottom() - 1e-6)
+        return tudo.intersected(QRect(x0, y0, x1 - x0, y1 - y0))
+    dispositivo = p.device()
+    dpr = dispositivo.devicePixelRatioF()
+    return tudo.intersected(QRect(0, 0, round(dispositivo.width() * dpr), round(dispositivo.height() * dpr)))
+
+
+def pintar_as_colunas(
+    p: QPainter, x: np.ndarray, alto: np.ndarray, baixo: np.ndarray, cor: QColor, passo: int = 1
+) -> bool:
+    """Pinta as colunas em ``x``, de ``alto`` a ``baixo`` (``alto <= baixo``: o y desce na tela) e de ``passo`` pixels de
+    largura, com o ``p`` em pixels do dispositivo. ``False`` (e nada pintado) quando o desenho não vai para uma imagem na
+    memória (o OpenGL, um PDF): lá, quem chama desenha uma linha por coluna."""
+    motor = p.paintEngine()
+    if motor is None or motor.type() != QPaintEngine.Type.Raster:
+        return False
+    ha = np.isfinite(alto) & np.isfinite(baixo)
+    if not ha.all():
+        x, alto, baixo = x[ha], alto[ha], baixo[ha]
+    if not len(x):
+        return True
+    coluna, topo, base = _por_pixel(x, alto, baixo, passo)
+    if coluna[-1] - coluna[0] == passo * (len(coluna) - 1) and ha.all() and _e_lisa(topo, base):
+        p.fillPath(em_degraus(coluna, topo, base, passo), cor)
+        return True
+    visivel = _visivel(p, coluna, topo, base, passo)
+    if visivel.isEmpty():
+        return True
+    alturas = np.clip(base, visivel.top(), visivel.bottom() + 1) - np.clip(topo, visivel.top(), visivel.bottom() + 1)
+    if alturas.sum() > PREENCHIDO * visivel.width() * visivel.height():
+        _mascara(p, coluna, topo, base, cor, visivel, passo)
+    else:
+        _linhas(p, coluna, topo, base, cor, passo)
+    return True
+
+
+__all__ = ["em_degraus", "pintar_as_colunas"]

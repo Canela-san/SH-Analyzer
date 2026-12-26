@@ -37,7 +37,7 @@ from ..dados.aparencia_do_traco import (
 from ..dados.consulta import Amostras, Envoltoria
 from ..tema.fontes import fonte_da_interface
 from ..tema.tokens import TAMANHOS
-from .colunas import em_degraus
+from .colunas import pintar_as_colunas
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -50,8 +50,13 @@ if TYPE_CHECKING:
 ORCAMENTO_MS = 7.0
 """Dos traços com pincel de um quadro, somados: com o resto dele (os eixos, a grade, os traços de fábrica), fica abaixo de
 16 ms."""
-PONTOS_DIRETOS = 256
-"""Até tantos pontos, o próprio QPainter engrossa a linha depressa."""
+PIXELS_POR_PONTO = 1000
+"""Até um ponto para tantos pixels da imagem, o próprio QPainter engrossa a linha (6 µs por segmento, em pedaços); com mais,
+sai mais barato carimbar a linha fina em volta de si mesma, que custa pela área da imagem."""
+SEGMENTOS_POR_PEDACO = 8
+INGREME = 4.0
+"""Uma borda da envoltória que anda mais do que isto (px) de uma coluna para a outra é pintada em colunas: a suavização não
+aparece numa linha tão em pé, e ela levava 140 ms na captura inteira a 200 %."""
 OPACIDADE_DO_VAO = 0.3
 FORMATO = QImage.Format.Format_ARGB32_Premultiplied
 
@@ -85,6 +90,13 @@ def dilatar(alto: np.ndarray, baixo: np.ndarray, raio: float) -> tuple[np.ndarra
     return novo_alto, novo_baixo
 
 
+def _borda_em_colunas(y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """O alto e o baixo, em cada coluna, da linha que liga um ``y`` por coluna: até o meio do caminho para as vizinhas."""
+    meios = (y[:-1] + y[1:]) / 2
+    antes, depois = np.r_[y[0], meios], np.r_[meios, y[-1]]
+    return np.fmin(np.fmin(antes, depois), y), np.fmax(np.fmax(antes, depois), y)
+
+
 def no_cheio(x: np.ndarray, origem: float, padrao: list[float]) -> np.ndarray:
     """Quais ``x`` caem num trecho cheio do ``padrao`` (cheio, vão, cheio, vão..., em pixels), contado da ``origem``."""
     bordas = np.cumsum(padrao)
@@ -105,6 +117,19 @@ def _poligono(x: np.ndarray, y: np.ndarray) -> QPolygonF:
     pontos = fn.ndarray_from_qpolygonf(poligono)
     pontos[:, 0], pontos[:, 1] = x, y
     return poligono
+
+
+def _aos_pedacos(q: QPainter, x: np.ndarray, y: np.ndarray) -> None:
+    """A linha grossa e opaca em pedaços de poucos segmentos, que se encontram nas pontas redondas: a mesma imagem de uma
+    linha só, de 3 a 9 vezes mais rápido (o motor de desenho do Qt cruza todos os segmentos de um contorno entre si)."""
+    ha = np.isfinite(x) & np.isfinite(y)
+    bordas = np.flatnonzero(np.diff(np.r_[False, ha, False]))
+    for a, b in zip(bordas[::2], bordas[1::2], strict=True):  # um buraco nos dados corta a linha
+        if b - a == 1:
+            q.drawPoint(QPointF(float(x[a]), float(y[a])))
+        for i in range(a, b - 1, SEGMENTOS_POR_PEDACO):
+            fim = min(i + SEGMENTOS_POR_PEDACO + 1, b)
+            q.drawPolyline(_poligono(x[i:fim], y[i:fim]))
 
 
 def _caneta(cor: QColor, largura: float, redonda: bool = True) -> QPen:
@@ -330,7 +355,11 @@ class PincelDoTraco:
             if g.linhas:  # o espectro e a envoltória: a faixa clara e as linhas das bordas
                 self._pintar_colunas(imagem, x, alto, baixo, cor, OPACIDADE_DA_AREA)
                 for xs, ys in g.linhas:
-                    self._pintar_a_linha(imagem, xs, ys, cor, largura, None, g.origem)
+                    if len(ys) > 1 and not a.tracejado and np.nanmean(np.abs(np.diff(ys))) > INGREME:
+                        em_colunas = dilatar(*_borda_em_colunas(ys), max((largura - 1) / 2, 0.5))
+                        self._pintar_colunas(imagem, xs, *em_colunas, cor, 1.0)
+                    else:
+                        self._pintar_a_linha(imagem, xs, ys, cor, largura, None, g.origem)
                 return
             if a.desenho == "hastes":
                 alto, baixo = np.minimum(alto, g.zero), np.maximum(baixo, g.zero)
@@ -361,10 +390,11 @@ class PincelDoTraco:
         ha = np.isfinite(alto) & np.isfinite(baixo) & (baixo >= alto)
         if not ha.any():
             return
-        if largura <= 1.0 and ha.all() and (caminho := em_degraus(x, alto, baixo)) is not None:
+        if largura <= 1.0:
+            tinta = QColor(cor)
+            tinta.setAlphaF(cor.alphaF() * opacidade)
             q = QPainter(imagem)
-            q.setOpacity(opacidade)
-            q.fillPath(caminho, cor)
+            pintar_as_colunas(q, x[ha], alto[ha], baixo[ha], tinta)
             q.end()
             return
         y = np.empty(2 * int(ha.sum()))
@@ -385,7 +415,7 @@ class PincelDoTraco:
         if percorrido is None and padrao:
             y = np.where(no_cheio(np.asarray(x), origem, padrao), y, np.nan)
             padrao = []
-        fina = largura <= 1.0 or len(x) > PONTOS_DIRETOS
+        fina = largura <= 1.0 or len(x) * PIXELS_POR_PONTO > imagem.width() * imagem.height()
         carimbar = fina and largura > 1.0
         alvo = _imagem((imagem.width(), imagem.height())) if carimbar else imagem
         q = QPainter(alvo)
@@ -395,6 +425,8 @@ class PincelDoTraco:
             engorda = largura - 1.0 if carimbar else 0.0  # o carimbo alarga também as pontas de cada traço
             padrao = [max(v + (engorda if k % 2 else -engorda), 0.5) for k, v in enumerate(padrao)]
             q.drawPath(_tracejar(np.asarray(x), np.asarray(y), padrao, (percorrido or 0.0) - engorda / 2))
+        elif not fina and cor.alpha() == 255:
+            _aos_pedacos(q, np.asarray(x), np.asarray(y))
         elif np.isfinite(y).all():
             q.drawPolyline(_poligono(x, y))
         else:
