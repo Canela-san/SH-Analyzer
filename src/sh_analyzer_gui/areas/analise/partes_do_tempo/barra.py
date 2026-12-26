@@ -24,6 +24,7 @@ from ....modelo.comandos import MudarOpcoesDaVista
 from ....modelo.objetos import Traco
 from ....tema.icones import IconeDoTema
 from ..acoes_da_escala import acoes_da_escala, estado_do_chip
+from ..medir_ciclos import MedidorDeCiclos
 
 if TYPE_CHECKING:
     from ..vista_tempo import VistaDeTempo
@@ -56,6 +57,7 @@ class BarraDaVistaDeTempo:
         # A barra única das vistas (componentes/barra_da_vista.py): a escolha da vista à esquerda, a informação da
         # janela no meio e as ferramentas fixas à direita, na ordem de todas as vistas.
         self._barra = BarraDaVista()
+        self.medidor_de_ciclos = MedidorDeCiclos(self)
         self.acao_ajustar = QAction(self.tr("Ajustar tudo"), self)
         self.acao_ajustar.setShortcut(QKeySequence("F"))
         self.acao_ajustar.setToolTip(self.tr("Ajustar tudo (F)"))
@@ -140,7 +142,7 @@ class BarraDaVistaDeTempo:
             (self.acao_caixa, "caixa", None),
             (self.ferramentas.acao_grade, "grade", self.ferramentas.menu_da_grade),
             (self.acao_valores, "valores", None),
-            (self.acao_cursores, "cursores", None),
+            (self.acao_cursores, "cursores", self.medidor_de_ciclos.menu()),
             (self.acao_anotar, "anotar", None),
             (self.acao_editar, "editar", None),
         ):

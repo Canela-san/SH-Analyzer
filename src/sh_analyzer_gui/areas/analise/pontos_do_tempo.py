@@ -76,13 +76,17 @@ class PontosDoTempo(QObject):
         if self.ajuste.pontos & {"zeros", "picos", "angulos"} and not self._espera.isActive() and self._faltam():
             self._espera.start()
 
-    def _chave(self, traco: Traco) -> tuple | None:
+    def chave_dos_dados(self, traco: Traco) -> tuple | None:
+        """O que, mudando, muda a onda do traço."""
         fonte, r = self.vista._fonte_do(traco), traco.receita
         if fonte is None or fonte.esta_ausente:
             return None
         media = self.vista.materializacoes.media_conhecida(fonte, r.canal) if not r.cadeia.vazia else None
-        dados = (fonte.id, r.canal, r.cadeia, r.ganho, r.offset, r.deslocamento_s, media)
-        return (*dados, self.ajuste.referencia)
+        return (fonte.id, r.canal, r.cadeia, r.ganho, r.offset, r.deslocamento_s, media)
+
+    def _chave(self, traco: Traco) -> tuple | None:
+        dados = self.chave_dos_dados(traco)
+        return None if dados is None else (*dados, self.ajuste.referencia)
 
     def _visiveis(self, caixa=None) -> Iterator[tuple[Traco, TracoLOD]]:
         for traco, item in self.vista.itens.items():

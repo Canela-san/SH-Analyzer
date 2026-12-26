@@ -26,6 +26,7 @@ from ....modelo.objetos import FonteDoProjeto, Traco
 from ....servicos.medidas import valores_no_trecho
 from ....tema.aplicar import aparencia
 from ....tema.tokens import cor_do_traco
+from ..medidas import texto_dos_ciclos
 from .comuns import MAXIMO_DO_HISTORICO
 
 if TYPE_CHECKING:
@@ -207,17 +208,8 @@ class InteracaoDaVistaDeTempo:
     def _ciclos_entre(self: VistaDeTempo, este: float, outro: float) -> str:
         """Com os dois cursores em zeros (ou em picos) da mesma onda, quantos ciclos há entre eles e a frequência que
         dá: "1 ciclo · f = 60,0054 Hz" (a etiqueta do ímã)."""
-        for traco in self.itens:
-            pontos = self.pontos_do_ima.da_onda(traco)
-            if pontos is None or pontos.f1_hz is None:
-                continue
-            x = self._tempo_de(traco)
-            n = pontos.ciclos_entre(x.no_traco(este), x.no_traco(outro))
-            if n:
-                f = formatar_si(n / abs(este - outro), "Hz", 6)
-                ciclos = self.tr("1 ciclo") if n == 1 else self.tr("{} ciclos").format(n)
-                return f"{ciclos} · f = {f}"
-        return ""
+        c = self.medidor_de_ciclos.entre(este, outro)
+        return "" if c is None else f"{texto_dos_ciclos(c.n)} · f = {formatar_si(c.f_hz, 'Hz', 6)}"
 
     def mover_cursor(self: VistaDeTempo, passos: int) -> bool:
         """As setas: move o cursor ativo ``passos`` amostras (do primeiro traço)."""

@@ -57,6 +57,18 @@ class MedidaDoTraco:
 
 
 @dataclass(frozen=True)
+class CiclosMedidos:
+    """Os cursores em ``n`` ciclos da onda de ``traco``: a frequência que eles dão, a incerteza padrão do ruído dela
+    (``None``: poucos ciclos para dizer) e a fase dos outros traços em relação a ele, em graus."""
+
+    traco: Traco
+    n: int
+    f_hz: float
+    u_hz: float | None = None
+    fases: Mapping[Traco, float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class PedidoDeMedida:
     """A região da vista (s) e, dos traços com o tempo próprio, a região de cada um no tempo dele."""
 
@@ -65,6 +77,7 @@ class PedidoDeMedida:
     fim_s: float
     dos_cursores: bool
     por_traco: Mapping[Traco, tuple[float, float]] = field(default_factory=dict)
+    ciclos: CiclosMedidos | None = None
 
     def regiao_de(self, traco: Traco) -> tuple[float, float]:
         return self.por_traco.get(traco, (self.inicio_s, self.fim_s))
@@ -189,7 +202,9 @@ def _incertezas(captura, receita, ctx, medidas: MedidasDaRegiao | None, delta: f
     if medidas is None:
         return inc.Incertezas()
     cadeia, motivo = inc.cadeia_de_medida(captura, receita.canal, receita.cadeia, ctx, receita.ganho, receita.offset)
-    return inc.Incertezas(motivo=motivo) if cadeia is None else inc.das_medidas(cadeia, medidas, delta)
+    if cadeia is None:
+        return inc.Incertezas(motivo=motivo)
+    return replace(inc.das_medidas(cadeia, medidas, delta), relogio=cadeia.adc.relogio)
 
 
 def _medir_a_regiao(captura, receita, i0: int, i1: int, ctx, ruins, com_f1: bool) -> MedidasDaRegiao:

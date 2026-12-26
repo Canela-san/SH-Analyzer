@@ -290,6 +290,18 @@ def _do_sinal(x: np.ndarray, taxa: float, referencia: Referencia) -> PontosDaOnd
     )
 
 
+def fase_entre(p: PontosDaOnda, q: PontosDaOnda, instantes: list[tuple[float, float]]) -> float | None:
+    """A fase de ``q`` em relação a ``p``, em graus (de −180 a 180; negativa: ``q`` atrasada), na média dos ``instantes``
+    (cada um, no tempo de ``p`` e no de ``q``). ``None`` se um deles está fora de uma das ondas."""
+    a, b = np.asarray(instantes, dtype=float).T
+    for onda, t in ((p, a), (q, b)):
+        if len(onda.fase) < 2 or t.min() < onda.t[0] or t.max() > onda.t[-1]:
+            return None
+    ciclos = np.interp(b, q.t, q.fase) - np.interp(a, p.t, p.fase)
+    volta = float(np.mean(ciclos))
+    return (volta - round(volta)) * 360.0
+
+
 def achar(valores: np.ndarray, taxa_hz: float, referencia: Referencia = Referencia(), t0: float = 0.0) -> PontosDaOnda:
     """Os pontos da onda de ``valores`` (a primeira amostra em ``t0`` s). Levanta :class:`SemPontos` com o motivo."""
     valores = np.asarray(valores)
@@ -304,4 +316,4 @@ def achar(valores: np.ndarray, taxa_hz: float, referencia: Referencia = Referenc
     return replace(p, **andados)
 
 
-__all__ = ["MARGEM_CICLOS", "PontosDaOnda", "Referencia", "SemPontos", "TIPOS_DE_REFERENCIA", "achar"]
+__all__ = ["MARGEM_CICLOS", "PontosDaOnda", "Referencia", "SemPontos", "TIPOS_DE_REFERENCIA", "achar", "fase_entre"]

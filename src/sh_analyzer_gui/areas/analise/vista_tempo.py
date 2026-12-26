@@ -212,6 +212,7 @@ class VistaDeTempo(
         self.ima.vigiar(self, self.grafico)
         self.anotacoes.ima = self._cursores.ima = self.ima
         self._cursores.sobre_o_par = self._ciclos_entre
+        self.pontos_do_ima.prontos.connect(self._cursores_mudaram)  # as Medidas dizem os ciclos que eles têm
         self.anotacoes.medir = self._medir_anotacao
         self.anotacoes.tracos_da_faixa = self._tracos_da_faixa
         self._medidas_das_anotacoes: dict = {}

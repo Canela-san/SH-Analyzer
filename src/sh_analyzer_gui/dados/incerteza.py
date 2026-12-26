@@ -31,6 +31,7 @@ class Incertezas:
 
     orcamentos: Mapping[str, motor.Orcamento] = field(default_factory=dict)
     motivo: str = ""
+    relogio: float | None = None  # o erro do relógio da placa (o limite, em fração)
 
     @property
     def so_o_conversor(self) -> bool:

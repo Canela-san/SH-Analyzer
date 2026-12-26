@@ -38,14 +38,14 @@ from ...componentes.painel import EstadoVazio
 from ...componentes.tabela_que_cabe import TabelaQueCabe
 from ...dados.incerteza import DADOS_DE_FORA, NIVEL_DE_DENSIDADE, OUTRA_GRANDEZA, SEM_A_FAIXA
 from ...idioma import N_
-from ...servicos.medidas import AVISO_DA_F1, MedidaDoTraco, PedidoDeMedida
+from ...servicos.medidas import AVISO_DA_F1, CiclosMedidos, MedidaDoTraco, PedidoDeMedida
 from ...tema.aplicar import aparencia
 from ...tema.icones import icone
 from ...tema.tokens import cor_do_traco
 from ...utilidades_do_qt import texto_da_celula
 from .vista_base import nota_dos_ruins
 
-COLUNAS = ("Traço", "Região", "Média", "RMS", "Pico", "Pico a pico", "f₁", "Δy")
+COLUNAS = ("Traço", "Região", "Média", "RMS", "Pico", "Pico a pico", "f₁", "Δy", "Fase")
 GRANDEZAS = ("media", "rms", "pico", "pico_a_pico", "f1", "delta_y")  # as das colunas "Média" em diante, no orçamento
 
 
@@ -170,6 +170,24 @@ def _numero_para_planilha(valor: float | None) -> str:
 
 DIVISOES_A_VISTA = 3
 COLUNA_DA_REGIAO = 1
+COLUNA_DA_FASE = 8
+
+
+def texto_dos_ciclos(n: int) -> str:
+    return idioma.t("1 ciclo") if n == 1 else idioma.t("{} ciclos").format(n)
+
+
+def _u_da_frequencia(c: CiclosMedidos, da_referencia: MedidaDoTraco | None) -> float | None:
+    """A incerteza padrão da frequência de N ciclos: o ruído nos dois zeros e o relógio da placa."""
+    relogio = da_referencia.incertezas.relogio if da_referencia is not None else None
+    return None if relogio is None or c.u_hz is None else math.hypot(c.u_hz, c.f_hz * relogio / math.sqrt(3))
+
+
+def _a_frequencia(c: CiclosMedidos, medidas: list[MedidaDoTraco], com_a_incerteza: bool) -> str:
+    u = _u_da_frequencia(c, next((m for m in medidas if m.traco is c.traco), None)) if com_a_incerteza else None
+    if u is None:
+        return formatar_si(c.f_hz, "Hz", 6)
+    return formatar_com_incerteza(c.f_hz, api.incerteza.K * u, "Hz")
 
 
 class TabelaDeMedidas(QStackedWidget):
@@ -321,17 +339,22 @@ class TabelaDeMedidas(QStackedWidget):
         self._colunas([self.tr(c) for c in COLUNAS])
         # A região de cada traço só diz algo com um de tempo próprio: sem um, é a do resumo, em todas as linhas.
         self.tabela.setColumnHidden(COLUNA_DA_REGIAO, not any(m.traco in pedido.por_traco for m in medidas))
+        fases = pedido.ciclos.fases if pedido.ciclos is not None else {}
+        self.tabela.setColumnHidden(COLUNA_DA_FASE, not fases)
         dt = pedido.fim_s - pedido.inicio_s
         if pedido.dos_cursores:
-            inverso = formatar_si(1 / dt, "Hz", 5) if dt else "—"
-            self.resumo.setText(
-                self.tr("Cursores: {} → {} · Δt {} · 1/Δt {}").format(
-                    formatar_si(pedido.inicio_s, "s", 7),
-                    formatar_si(pedido.fim_s, "s", 7),
-                    formatar_si(dt, "s", 5),
-                    inverso,
+            lugares = [formatar_si(t, "s", 7) for t in (pedido.inicio_s, pedido.fim_s)]
+            if (c := pedido.ciclos) is not None:
+                frequencia = _a_frequencia(c, medidas, preferencias.incerteza_nas_medidas())
+                texto = self.tr("Cursores: {} → {} · Δt {} · {} · f = {}").format(
+                    *lugares, formatar_si(dt, "s", 7), texto_dos_ciclos(c.n), frequencia
                 )
-            )
+            else:
+                inverso = formatar_si(1 / dt, "Hz", 5) if dt else "—"
+                texto = self.tr("Cursores: {} → {} · Δt {} · 1/Δt {}").format(
+                    *lugares, formatar_si(dt, "s", 5), inverso
+                )
+            self.resumo.setText(texto)
         else:  # a janela não é uma medida: os algarismos que se leem (os cursores, todos)
             self.resumo.setText(
                 self.tr("Janela visível: {} → {} · {}").format(
@@ -393,8 +416,24 @@ class TabelaDeMedidas(QStackedWidget):
                     k = coluna - 2
                     item.setToolTip(dica_do_orcamento(orcamentos[k], unidades[k], m.incertezas.motivo))
                 self.tabela.setItem(linha, coluna, item)
+            self.tabela.setItem(linha, COLUNA_DA_FASE, self._celula_da_fase(m.traco, pedido.ciclos))
         self.tabela.arranjar()
         self.tabela.setUpdatesEnabled(True)
+
+    def _celula_da_fase(self, traco, ciclos: CiclosMedidos | None) -> QTableWidgetItem:
+        """A fase do traço em relação ao da medida dos ciclos."""
+        fase = ciclos.fases.get(traco) if ciclos is not None else None
+        e_a_referencia = ciclos is not None and traco is ciclos.traco
+        texto = self.tr("referência") if e_a_referencia else "—" if fase is None else decimal(f"{fase:+.2f}°")
+        item = QTableWidgetItem(texto.replace("-", "−"))
+        item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        if fase is not None and ciclos is not None:
+            item.setToolTip(
+                self.tr("A fase em relação a {}, na média entre os cursores (negativa: atrasado)").format(
+                    ciclos.traco.nome
+                )
+            )
+        return item
 
     def texto_para_planilha(self) -> str:
         """A tabela em texto separado por tabulação, com os números completos (vírgula decimal)."""
@@ -424,6 +463,9 @@ class TabelaDeMedidas(QStackedWidget):
             "Falta no orçamento",
             "Amostras",
         ]
+        ciclos = self.pedido.ciclos if self.pedido is not None else None
+        if ciclos is not None:
+            cabecalho += ["Ciclos", "f dos ciclos (Hz)", "u(f dos ciclos) (Hz)", "Fase (graus)"]
         linhas = ["\t".join(cabecalho)]
         for m in self.medidas:
             x = m.medidas
@@ -442,6 +484,12 @@ class TabelaDeMedidas(QStackedWidget):
             faltando = next((o.faltando for o in orcamentos.values() if o.faltando), ())
             campos += ["2" if orcamentos else "", "; ".join(faltando) or m.incertezas.motivo]
             campos += [str(x.n_amostras) if x is not None else ""]
+            if ciclos is not None:
+                e_a_referencia = m.traco is ciclos.traco
+                u = _u_da_frequencia(ciclos, m) if e_a_referencia else None
+                campos += [str(ciclos.n) if e_a_referencia else ""]
+                campos += [_numero_para_planilha(v) for v in (ciclos.f_hz if e_a_referencia else None, u)]
+                campos += [_numero_para_planilha(0.0 if e_a_referencia else ciclos.fases.get(m.traco))]
             linhas.append("\t".join(campos))
         return "\n".join(linhas) + "\n"
 

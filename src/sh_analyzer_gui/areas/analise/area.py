@@ -667,7 +667,15 @@ class AreaDeAnalise(QObject):
         if isinstance(widget, VistaDeTempo) and widget is self.sender():  # só a vista aberta é medida
             proprias = widget.regioes_proprias(inicio, fim)  # os traços com o tempo próprio: o trecho deles
             self.servico_de_medidas.medir(
-                self.projeto, PedidoDeMedida(widget.vista, inicio, fim, dos_cursores, proprias)
+                self.projeto,
+                PedidoDeMedida(
+                    widget.vista,
+                    inicio,
+                    fim,
+                    dos_cursores,
+                    proprias,
+                    widget.medidor_de_ciclos.entre(inicio, fim) if dos_cursores else None,
+                ),
             )
 
     def _divisoes_mudaram(self, texto: str) -> None:
