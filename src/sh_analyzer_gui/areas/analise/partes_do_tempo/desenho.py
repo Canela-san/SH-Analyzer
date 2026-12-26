@@ -534,6 +534,7 @@ class DesenhoDaVistaDeTempo:
     def _tempo_mudou(self: VistaDeTempo, *_) -> None:
         if not isValid(self):
             return
+        self.barra_do_traco.hide()
         janela = self.janela_de_tempo()
         if janela is not None:
             self.tempoMudou.emit(*janela)

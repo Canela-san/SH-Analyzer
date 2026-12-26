@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
 
+from ..aparencia_do_traco import AparenciaDoTraco
 from ..espectros import Desenho
 from ..figura import Figura, Painel
 from ..grafico_generico import TIPOS_GENERICOS, GraficoGenerico
@@ -43,6 +44,7 @@ class SerieDoTempo:
     ruins: tuple[
         tuple[int, int], ...
     ] = ()  # os trechos marcados como ruins, em amostras do canal (as medidas os pulam)
+    aparencia: AparenciaDoTraco = AparenciaDoTraco()  # a da Análise; o estilo do painel ganha dela
 
     def __post_init__(self) -> None:
         if not (self.taxa_hz > 0 and math.isfinite(self.taxa_hz)):
@@ -63,6 +65,7 @@ class SerieDoEspectro:
     frequencia_log: bool = False
     tracejado: bool = False
     traco: str = ""  # o id do traço de tempo de que ele veio (o estilo dele no painel)
+    aparencia: AparenciaDoTraco = AparenciaDoTraco()
 
 
 class DadosDaFigura(Protocol):

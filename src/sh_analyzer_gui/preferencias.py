@@ -64,6 +64,7 @@ CHAVE_DAS_EXTENSOES = "extensoes/ligadas"
 CHAVE_DE_REABRIR = "partida/reabrir_o_ultimo_projeto"
 CHAVE_DA_INCERTEZA = "medidas/incerteza"
 CHAVE_DA_RETENCAO = "aquisicao/retencao_de_pico"
+CHAVE_DA_BARRA_NA_CURVA = "graficos/barra_na_curva"
 ESCALAS = (90, 100, 110, 125, 150)
 """A escala da interface, em %: o monitor 4K e o projetor. O Qt só a aceita antes de criar a aplicação (o
 ``QT_SCALE_FACTOR``): ela vale ao reabrir (:func:`reabrir_o_aplicativo`)."""
@@ -238,6 +239,15 @@ def retencao_de_pico() -> bool:
 
 def mudar_retencao_de_pico(ligada: bool) -> None:
     gravar(CHAVE_DA_RETENCAO, "sim" if ligada else "nao")
+
+
+def barra_na_curva() -> bool:
+    """Se o clique numa curva abre a barra da aparência ao lado dele (TRA-02; ligado, o padrão)."""
+    return ler_texto(CHAVE_DA_BARRA_NA_CURVA, "sim") == "sim"
+
+
+def mudar_barra_na_curva(ligada: bool) -> None:
+    gravar(CHAVE_DA_BARRA_NA_CURVA, "sim" if ligada else "nao")
 
 
 def incerteza_nas_medidas() -> bool:

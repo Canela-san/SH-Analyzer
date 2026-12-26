@@ -111,8 +111,11 @@ def montar(dados: h5py.File) -> Figure:
 
 def _estilo_da_linha(estilo: dict) -> dict:
     """O estilo do JSON para o ``plot`` (o ``markevery`` de duas frações é uma tupla, e não uma lista de índices)."""
-    if isinstance(estilo.get("markevery"), list):
-        estilo["markevery"] = tuple(estilo["markevery"])
+    cada = estilo.get("markevery")
+    if isinstance(cada, list) and len(cada) == 2 and all(isinstance(v, float) for v in cada):
+        estilo["markevery"] = tuple(cada)
+    if isinstance(estilo.get("linestyle"), dict):  # um tracejado próprio: o cheio e o vão, em espessuras da linha
+        estilo["linestyle"] = (0, tuple(estilo["linestyle"]["padrao"]))
     if isinstance(estilo.get("marker"), dict):  # o marcador girado de uma anotação
         estilo["marker"] = MarkerStyle(estilo["marker"]["forma"]).rotated(deg=estilo["marker"]["giro"])
     return estilo

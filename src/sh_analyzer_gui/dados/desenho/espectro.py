@@ -32,7 +32,16 @@ def _desenhar_o_espectro(eixo, plano: _Plano, figura: Figura, textos: dict, suav
         for s in series:
             assert alvo is not None  # o da direita existe quando há séries nele
             linha = _plotar(
-                alvo, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco], plano.paleta.get(s.traco)
+                alvo,
+                painel,
+                s.traco,
+                s.cor,
+                s.nome,
+                s.tracejado,
+                suavizar,
+                ordem[s.traco],
+                plano.paleta.get(s.traco),
+                s.aparencia,
             )
             linhas.append(linha)
             d = s.desenho
@@ -77,7 +86,16 @@ def _inset_do_espectro(
     curvas = []
     for s in plano.espectros:
         linha = _plotar(
-            dentro, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco], plano.paleta.get(s.traco)
+            dentro,
+            painel,
+            s.traco,
+            s.cor,
+            s.nome,
+            s.tracejado,
+            suavizar,
+            ordem[s.traco],
+            plano.paleta.get(s.traco),
+            s.aparencia,
         )
         d = s.desenho
         curvas.append(

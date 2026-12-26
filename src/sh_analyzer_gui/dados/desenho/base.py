@@ -244,6 +244,7 @@ class _Curva:
     fator_y: float = 1.0
     escala: float = 1.0
     deslocamento: float = 0.0
+    inicio: int = 0  # a amostra do canal em ``valores[0]`` (os marcadores contam dela)
     desenho_log: Desenho | None = None  # um espectro na frequência logarítmica (``envoltoria_log``)
 
 

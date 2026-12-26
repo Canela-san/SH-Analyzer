@@ -65,6 +65,7 @@ class DadosDoProjeto:
             "tracejado": tracejado,
             "grandeza": grandeza,
             "ruins": fonte.ruins_do_canal(receita.canal),
+            "aparencia": receita.aparencia,
         }
         if Cadeia(receita.cadeia.ligadas).vazia:
             escala, deslocamento = receita.afim(canal.escala, canal.deslocamento)
@@ -116,6 +117,7 @@ class DadosDoProjeto:
                     frequencia_log=opcoes.frequencia_log,
                     tracejado=tracejado,
                     traco=r.traco.id,
+                    aparencia=r.traco.receita.aparencia.no_espectro,
                 )
             )
         return series

@@ -16,10 +16,9 @@ import datetime
 from pathlib import Path
 
 import supraharmonicos.api as api
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QButtonGroup,
     QCheckBox,
     QFrame,
     QGridLayout,
@@ -46,7 +45,8 @@ from ...dados.receita import ReceitaInvalida
 from ...modelo.comandos import MudarTracos
 from ...modelo.objetos import FonteDoProjeto, Projeto, Traco
 from ...tema.aplicar import aparencia
-from ...tema.tokens import NOMES_DOS_TRACOS, TAMANHOS, Tema, cor_do_traco
+from ...tema.tokens import TAMANHOS, Tema
+from .aparencia_do_traco import EditorDaAparencia
 from .dois_pontos import DialogoDeDoisPontos, unidade_do_ganho
 from .processamento import SecaoDeProcessamento
 from .secao_do_espectro import SecaoDoEspectro
@@ -127,29 +127,12 @@ class InspetorDoTraco(QScrollArea):
         )
 
         # Aparência
-        cores = QWidget()
-        linha = QHBoxLayout(cores)
-        linha.setContentsMargins(0, 0, 0, 0)
-        linha.setSpacing(6)
-        self.grupo_de_cores = QButtonGroup(self)
-        self.grupo_de_cores.setExclusive(False)
-        self.botoes_de_cor: list[QToolButton] = []
-        for i in range(CORES_DA_PALETA):
-            b = QToolButton()
-            b.setObjectName("cor_da_paleta")
-            b.setCheckable(True)
-            b.setFixedSize(QSize(LADO_DA_COR, LADO_DA_COR))
-            b.setToolTip(idioma.t(NOMES_DOS_TRACOS[i]))
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            self.grupo_de_cores.addButton(b, i)
-            self.botoes_de_cor.append(b)
-            linha.addWidget(b)
-        linha.addStretch(1)
-        self.grupo_de_cores.idClicked.connect(self._cor_escolhida)
+        self.aparencia_do_traco = EditorDaAparencia(LARGURA_DO_ROTULO)
         self.visivel = QCheckBox(self.tr("Visível"))
         self.visivel.setTristate(False)
         self.visivel.clicked.connect(self._visivel_mudou)
-        coluna.addWidget(self._secao(self.tr("Aparência"), [(self.tr("Cor"), cores), ("", self.visivel)]))
+        self.secao_da_aparencia = self._secao(self.tr("Aparência"), [("", self.visivel)], corpo=self.aparencia_do_traco)
+        coluna.addWidget(self.secao_da_aparencia)
 
         # Escala e tempo
         self.faixa = QSpinBox()
@@ -249,7 +232,6 @@ class InspetorDoTraco(QScrollArea):
         coluna.addWidget(self._secao(self.tr("Calibração"), [], corpo=corpo))
         coluna.addStretch(1)
         self.setWidget(conteudo)
-        self._pintar_cores(aparencia().tema)
 
     def minimumSizeHint(self) -> QSize:
         """A largura mínima do conteúdo (mais a barra de rolagem vertical): o dock do inspetor não encolhe abaixo do
@@ -262,6 +244,11 @@ class InspetorDoTraco(QScrollArea):
             + 2 * self.frameWidth()
         )
         return QSize(largura, super().minimumSizeHint().height())
+
+    def mostrar_a_aparencia(self) -> None:
+        """Rola até a aparência, com as opções todas abertas."""
+        self.aparencia_do_traco.mais.setChecked(True)
+        QTimer.singleShot(0, self, lambda: self.ensureWidgetVisible(self.aparencia_do_traco, 0, 24))
 
     def _secao(self, titulo: str, linhas, corpo: QWidget | None = None) -> QWidget:
         secao = QWidget()
@@ -364,9 +351,6 @@ class InspetorDoTraco(QScrollArea):
             taxa = _comum(c.taxa_hz for c in canais)
             self.taxa.setText(formatar_si(taxa, "S/s", 4) if taxa is not None else self.tr("vários"))
 
-        cor = _comum(r.cor for r in receitas)
-        for i, b in enumerate(self.botoes_de_cor):
-            b.setChecked(i == cor)
         visivel = _comum(r.visivel for r in receitas)
         self.visivel.setTristate(visivel is None)
         self.visivel.setCheckState(
@@ -395,6 +379,7 @@ class InspetorDoTraco(QScrollArea):
         self.dois_pontos.setEnabled(do_canal is not None)
         self.alinhar.setEnabled(len(tracos) == 1)
         self.offset.unidade = unidade or ""
+        self.aparencia_do_traco.mostrar(self.projeto, tracos, unidade or "")
         self.ganho.unidade = unidade_do_ganho(unidade or "", do_canal or "")
         for campo, valor in (
             (self.ganho, _comum(r.ganho for r in receitas)),
@@ -520,10 +505,6 @@ class InspetorDoTraco(QScrollArea):
         elif len(self.tracos) == 1:
             self.nome.setText(self.tracos[0].nome)
 
-    def _cor_escolhida(self, indice: int) -> None:
-        self._mudar(None, cor=indice)
-        self.atualizar()
-
     def _visivel_mudou(self, marcado: bool) -> None:
         self._mudar(None, visivel=bool(marcado))
         self.atualizar()
@@ -619,15 +600,6 @@ class InspetorDoTraco(QScrollArea):
 
     # ------------------------------------------------------------------ tema
 
-    def _tema_mudou(self, t: Tema) -> None:
+    def _tema_mudou(self, _t: Tema) -> None:
         """As cores da paleta e os números escritos de novo (o separador decimal pode ter mudado)."""
-        self._pintar_cores(t)
         self.atualizar()
-
-    def _pintar_cores(self, t: Tema) -> None:
-        for i, b in enumerate(self.botoes_de_cor):
-            cor = QColor(cor_do_traco(i, t)[0])
-            b.setStyleSheet(
-                f"QToolButton#cor_da_paleta {{ background: {cor.name()}; border: 2px solid {t.superficie};"
-                f" border-radius: 5px; }} QToolButton#cor_da_paleta:checked {{ border-color: {t.texto}; }}"
-            )

@@ -237,6 +237,7 @@ class _Escritor:
 
         for patch in ax.patches:
             self._retangulo(patch, ax)
+            self._poligono(patch, ax, nome)
         for colecao in ax.collections:
             if isinstance(colecao, PolyCollection):
                 self._area(colecao, nome)
@@ -317,10 +318,17 @@ class _Escritor:
     def _estilo_da_linha(self, linha: Line2D) -> list[str]:
         estilo = [f"color={_cor(linha.get_color())}", f"line width={linha.get_linewidth():.3g}pt"]
         tracejado = linha.get_linestyle()
+        padrao = getattr(linha, "_sh_tracejado", None)
         if tracejado in ("None", "none", " ", ""):
-            estilo.append("draw=none")
+            estilo.append("only marks")
+        elif padrao:
+            pt = linha.get_linewidth()
+            pares = zip(padrao[::2], padrao[1::2], strict=True)
+            estilo.append("dash pattern=" + " ".join(f"on {a * pt:.3g}pt off {b * pt:.3g}pt" for a, b in pares))
         else:
             estilo.append(_TRACEJADOS.get(str(tracejado), "solid"))
+        if linha.get_drawstyle() == "steps-post":
+            estilo.append("const plot")
         alfa = linha.get_alpha()
         if alfa is not None and alfa < 1:
             estilo.append(f"opacity={alfa:.3g}")
@@ -415,6 +423,22 @@ class _Escritor:
         self.linhas.append(
             f"\\path[{', '.join(estilo)}] (axis cs:{_num(x0)},{_num(y0)}) rectangle "
             f"(axis cs:{_num(x0 + largura)},{_num(y0 + altura)});"
+        )
+
+    def _poligono(self, patch, ax, nome: str) -> None:
+        """Um polígono cheio nos dados: a área de um traço até o zero, o fundo de uma forma das anotações."""
+        from matplotlib.colors import to_rgba
+        from matplotlib.patches import Polygon
+
+        if not isinstance(patch, Polygon) or not patch.get_visible() or patch.get_transform() != ax.transData:
+            return
+        cor = to_rgba(patch.get_facecolor())
+        if cor[3] == 0:
+            return
+        v = np.asarray(patch.get_xy())
+        tabela = self._tabela(nome, ("x", "y"), (v[:, 0], v[:, 1]))
+        self.linhas.append(
+            f"\\addplot[draw=none, fill={_cor(cor)}, fill opacity={cor[3]:.3g}, forget plot]\n  {tabela} -- cycle;"
         )
 
     def _area(self, colecao: PolyCollection, nome: str) -> None:

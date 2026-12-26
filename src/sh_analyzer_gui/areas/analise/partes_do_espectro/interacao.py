@@ -97,7 +97,9 @@ class InteracaoDaVistaDeEspectro:
         if not vb.sceneBoundingRect().contains(evento.scenePos()):
             return
         ponto = vb.mapSceneToView(evento.scenePos())
-        self.tracoClicado.emit(self.traco_em(ponto.x(), ponto.y()), evento.modifiers())
+        traco = self.traco_em(ponto.x(), ponto.y())
+        self.tracoClicado.emit(traco, evento.modifiers())
+        self.barra_do_traco.no_clique(self.projeto, traco, self.grafico, evento.scenePos(), evento.modifiers())
 
     def traco_em(self: VistaDeEspectro, x: float, y: float) -> Traco | None:
         """O traço da curva mais perto de ``(x, y)`` (nas unidades da vista) dentro do alcance do clique; empatados,
@@ -178,6 +180,9 @@ class InteracaoDaVistaDeEspectro:
         return bool(dx) and self.andar_cursor(dx * passos)
 
     def _esc(self: VistaDeEspectro) -> None:
+        if self.barra_do_traco.isVisible():
+            self.barra_do_traco.hide()
+            return
         if self.ferramentas.esc() or self.anotacoes.esc():
             return
         self.cursores.soltar()

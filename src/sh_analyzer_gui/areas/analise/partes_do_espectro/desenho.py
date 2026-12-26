@@ -234,6 +234,7 @@ class DesenhoDaVistaDeEspectro:
 
     def _zoom_mudou(self: VistaDeEspectro, *_) -> None:
         if isValid(self):
+            self.barra_do_traco.hide()
             self.frequenciaMudou.emit(*self.faixa_de_frequencia())
         if self.opcoes.frequencia_log:
             self._espera_da_envoltoria.start()

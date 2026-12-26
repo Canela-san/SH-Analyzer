@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from dataclasses import fields
 
+from .desenho.aparencia import aplicar_o_estilo
 from .desenho_da_figura import (
     LUGARES_DA_LEGENDA,
     PaginaDesenhada,
@@ -104,7 +105,7 @@ def _retocar_os_tracos(pagina: PaginaDesenhada, painel: Painel) -> None:
     for ax in _eixos(pagina, painel.id):
         for linha in ax.lines:
             if getattr(linha, "_sh_painel", None) == painel.id and hasattr(linha, "_sh_padrao"):
-                linha.set(**_estilo(linha, painel.estilo_do_traco(linha._sh_traco)))
+                aplicar_o_estilo(linha, _estilo(linha, painel.estilo_do_traco(linha._sh_traco)))
     for legenda in _legendas(pagina, painel.id):
         tracos = getattr(legenda, "_sh_tracos", [])
         linhas = {

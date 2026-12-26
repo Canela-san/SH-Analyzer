@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ..aparencia_do_traco import AparenciaDoTraco
 from ..figura import EstiloDoTraco, Figura, Painel
 from .anotacoes import _anotar, _eixo_do_inset, _rotulo_da_medida
+from .aparencia import Vestido, estilo_do_traco, guardar_o_padrao
 from .base import MARCADORES_POR_EIXO, _Curva, _Faixa, _Plano
 from .estilo import (
     _aplicar_a_paleta,
@@ -36,36 +38,50 @@ def _plotar(
     suavizar: bool,
     ordem: tuple[int, int],
     da_paleta: tuple[str, str | None] | None = None,
+    aparencia: AparenciaDoTraco | None = None,
 ):
     """Uma linha vazia (a redução a enche) com o estilo do traço no painel. ``ordem`` = (k, n): o k-ésimo dos n
     traços com marcador no eixo (os marcadores de um ficam entre os do outro). ``da_paleta``: a cor e o tracejado
-    que a paleta da figura dá (o estilo do traço no painel ainda ganha dela)."""
+    que a paleta da figura dá (o estilo do traço no painel ainda ganha dela). ``aparencia``: a do traço na Análise, que
+    a paleta e o estilo do painel podem trocar."""
     e: EstiloDoTraco = painel.estilo_do_traco(id_do_traco)
     if da_paleta is not None:
         cor = da_paleta[0]
-    tracejado_padrao = da_paleta[1] if da_paleta is not None and da_paleta[1] else ("--" if tracejado else "-")
-    estilo = {
+    aparencia = aparencia or AparenciaDoTraco()
+    base = _rc_da_linha()
+    herdado = estilo_do_traco(aparencia, base)
+    tracejado_padrao = herdado.pop("linestyle", "--" if tracejado else "-")
+    if da_paleta is not None and da_paleta[1] and tracejado_padrao != "None":
+        tracejado_padrao = da_paleta[1]
+    espessura_padrao = herdado.pop("linewidth", base)
+    estilo = herdado | {
         "color": e.cor or cor,
         "linestyle": e.tracejado or tracejado_padrao,
+        "linewidth": e.espessura_pt if e.espessura_pt is not None else espessura_padrao,
         "label": _seguro(e.nome if e.nome is not None else nome),
         "antialiased": suavizar,
     }
-    if e.espessura_pt is not None:
-        estilo["linewidth"] = e.espessura_pt
     if e.marcador:
-        espessura = e.espessura_pt if e.espessura_pt is not None else _rc_da_linha()
+        espessura = e.espessura_pt if e.espessura_pt is not None else base
         passo = 1.0 / MARCADORES_POR_EIXO
         k, n = ordem
         estilo.update(marker=e.marcador, markersize=2.5 + 2.5 * espessura, markevery=(passo * k / max(n, 1), passo))
+    com_mais = not aparencia.simples
+    contorno = Vestido.por_baixo(eixo, aparencia) if com_mais else None
     (linha,) = eixo.plot([], [], **estilo)
+    guardar_o_padrao(linha, estilo["linestyle"])
     linha._sh_traco, linha._sh_painel = id_do_traco, painel.id
     # O estilo sem o do painel: o retoque (``dados/retoque.py``) volta a ele quando o painel desfaz o dele.
     linha._sh_padrao = {
         "color": cor,
         "linestyle": tracejado_padrao,
-        "linewidth": _rc_da_linha(),
+        "linewidth": espessura_padrao,
         "label": _seguro(nome),
     }
+    if com_mais:
+        linha._sh_vestido = vestido = Vestido(linha, eixo, aparencia, base, com_marcas=not e.marcador)
+        vestido.contorno = contorno
+        vestido.por_cima()
     return linha
 
 
@@ -82,7 +98,16 @@ def _desenhar_o_tempo(eixos: list, plano: _Plano, figura: Figura, textos: dict, 
         linhas = []
         for s in faixa.series:
             linha = _plotar(
-                eixo, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco], plano.paleta.get(s.traco)
+                eixo,
+                painel,
+                s.traco,
+                s.cor,
+                s.nome,
+                s.tracejado,
+                suavizar,
+                ordem[s.traco],
+                plano.paleta.get(s.traco),
+                s.aparencia,
             )
             linhas.append(linha)
             curvas.append(
@@ -97,6 +122,7 @@ def _desenhar_o_tempo(eixos: list, plano: _Plano, figura: Figura, textos: dict, 
                     fator_y,
                     s.escala,
                     s.deslocamento,
+                    s.inicio,
                 )
             )
         eixo.set_ylim(y0 * fator_y, y1 * fator_y)
@@ -150,7 +176,16 @@ def _inset_do_tempo(
     curvas = []
     for s in faixa.series:
         linha = _plotar(
-            dentro, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco], plano.paleta.get(s.traco)
+            dentro,
+            painel,
+            s.traco,
+            s.cor,
+            s.nome,
+            s.tracejado,
+            suavizar,
+            ordem[s.traco],
+            plano.paleta.get(s.traco),
+            s.aparencia,
         )
         curvas.append(
             _Curva(
@@ -164,6 +199,7 @@ def _inset_do_tempo(
                 fator_y,
                 s.escala,
                 s.deslocamento,
+                s.inicio,
             )
         )
     y0, y1 = inset.limites_y or _limites_do_tempo(faixa.series, inset.limites_x)

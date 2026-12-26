@@ -60,6 +60,7 @@ from ...servicos.materializar import Previa, ServicoDeMaterializacao
 from ...servicos.tarefas import GerenciadorDeTarefas
 from ...tema.aplicar import aparencia
 from .anotacoes import AnotacoesDaVista
+from .aparencia_do_traco import BarraDoTraco
 from .barra_de_anotacao import BarraDeAnotacao
 from .edicao_dos_dados import EdicaoDosDados
 from .partes_do_tempo.barra import BarraDaVistaDeTempo
@@ -219,6 +220,7 @@ class VistaDeTempo(
         self.barra_de_anotacao = BarraDeAnotacao(self.anotacoes, self)
         self.barra_de_anotacao.hide()
         coluna.insertWidget(1, self.barra_de_anotacao)
+        self.barra_do_traco = BarraDoTraco(self)  # ao lado do clique numa curva (TRA-02)
         self.edicao = EdicaoDosDados(self)  # o botão "Editar os dados": a seleção do trecho e o recorte
         self.edicao.selecao.ima = self.ima
         coluna.insertWidget(1, self.edicao.barra)

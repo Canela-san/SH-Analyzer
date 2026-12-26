@@ -657,6 +657,23 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
                 lambda: self.retencao_de_pico.setChecked(True),
             ),
         )
+        self.barra_na_curva = Interruptor()
+        self.barra_na_curva.setObjectName("barra_na_curva")
+        self.barra_na_curva.setChecked(preferencias.barra_na_curva())
+        self.barra_na_curva.toggled.connect(preferencias.mudar_barra_na_curva)
+        formulario.linha(
+            self.tr("Barra ao clicar numa curva"),
+            self.barra_na_curva,
+            self.tr(
+                "O clique num traço abre, ao lado dele, uma barra pequena com a cor, a espessura, o traço, o desenho e a "
+                "opacidade. Desligada, a aparência se muda só no inspetor."
+            ),
+            padrao=_Padrao(
+                "barra_na_curva",
+                lambda: preferencias.barra_na_curva(),
+                lambda: self.barra_na_curva.setChecked(True),
+            ),
+        )
         self.tela_de_carregamento = QComboBox()
         self.tela_de_carregamento.setObjectName("tela_de_carregamento")
         for estilo in carregamento.ESTILOS:

@@ -9,25 +9,24 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QPoint, QSize, Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QRadioButton,
     QSlider,
     QToolButton,
-    QVBoxLayout,
     QWidget,
 )
 
 from ... import idioma
 from ...componentes.basicos import CampoComUnidade
+from ...componentes.folha import Folha
 from ...componentes.numeros import decimal
 from ...graficos.ajustes_do_ima import DA_ONDA, NOMES_DOS_DESENHOS, PASSOS, TIPOS_DE_REFERENCIA, ajustes
 from ...graficos.ima import RAIO_MAXIMO, RAIO_MINIMO
@@ -37,34 +36,7 @@ def texto_do_passo(passo: float) -> str:
     return decimal(f"{passo:g}°")
 
 
-class _Folha(QFrame):
-    """As opções de uma chave: uma folha que abre para cima dela e fecha com um clique fora."""
-
-    def __init__(self, titulo: str, parent: QWidget | None = None):
-        super().__init__(parent, Qt.WindowType.Popup)
-        self.setObjectName("folha_do_rodape")
-        self.coluna = QVBoxLayout(self)
-        self.coluna.setContentsMargins(14, 12, 14, 12)
-        self.coluna.setSpacing(8)
-        rotulo = QLabel(titulo)
-        rotulo.setObjectName("titulo_da_folha")
-        self.coluna.addWidget(rotulo)
-
-    def abrir_sobre(self, botao: QWidget) -> None:
-        self.adjustSize()
-        canto = botao.mapToGlobal(QPoint(botao.width() - self.width(), -self.height() - 6))
-        tela = botao.screen().availableGeometry()
-        self.move(max(tela.left() + 4, canto.x()), max(tela.top() + 4, canto.y()))
-        self.show()
-
-    def nota(self, texto: str) -> QLabel:
-        rotulo = QLabel(texto)
-        rotulo.setProperty("papel", "sub")
-        rotulo.setWordWrap(True)
-        return rotulo
-
-
-class FolhaDoIma(_Folha):
+class FolhaDoIma(Folha):
     """O que o ímã pega na vista ``vista`` (o widget da aba da frente)."""
 
     def __init__(self, vista: QWidget | None, parent: QWidget | None = None):
@@ -180,7 +152,7 @@ class FolhaDoIma(_Folha):
         self.coluna.addLayout(linha)
 
 
-class FolhaDoAngulo(_Folha):
+class FolhaDoAngulo(Folha):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(idioma.t("O passo do ângulo"), parent)
         a = ajustes()
@@ -273,7 +245,7 @@ class ChavesDoRodape(QWidget):
         self.setObjectName("chaves_do_rodape")
         self._vista = vista
         self.acao_do_ima, self.acao_do_angulo = acao_do_ima, acao_do_angulo
-        self.folha: _Folha | None = None
+        self.folha: Folha | None = None
         for acao in (acao_do_ima, acao_do_angulo):
             acao.setCheckable(True)
         self.ima = _Chave(acao_do_ima, self.abrir_o_ima)
@@ -305,11 +277,11 @@ class ChavesDoRodape(QWidget):
     def abrir_o_angulo(self) -> None:
         self._abrir(FolhaDoAngulo(self), self.angulo)
 
-    def _abrir(self, folha: _Folha, botao: QWidget) -> None:
+    def _abrir(self, folha: Folha, botao: QWidget) -> None:
         if self.folha is not None:
             self.folha.deleteLater()
         self.folha = folha
-        folha.abrir_sobre(botao)
+        folha.abrir_junto(botao, para_cima=True)
 
 
 __all__ = ["ChavesDoRodape", "FolhaDoAngulo", "FolhaDoIma"]

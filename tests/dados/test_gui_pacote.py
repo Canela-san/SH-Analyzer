@@ -18,6 +18,7 @@ from PIL import Image
 from sh_analyzer_gui.dados import desenho_da_figura as dd
 from sh_analyzer_gui.dados import figura as fig
 from sh_analyzer_gui.dados import pacote
+from sh_analyzer_gui.dados.aparencia_do_traco import AparenciaDoTraco
 from sh_analyzer_gui.dados.espectros import Desenho, Marcas
 from sh_analyzer_gui.dados.exportar_figura import OpcoesDeExportacao
 from sh_analyzer_gui.dados.figura import Estilo, Figura, Painel
@@ -51,7 +52,27 @@ def _espectro_misto():
     return f, {"e": _vista("e", TENSAO, CORRENTE, tipo="espectro")}, DadosMistos(*desenhos)
 
 
+class DadosVestidos(Dados):
+    def tempo(self, vista, receita):
+        return replace(super().tempo(vista, receita), aparencia=receita.aparencia)
+
+
+def _aparencias():
+    """Tudo o que a aparência do traço põe na página: o contorno, o limite, a área, as hastes, os marcadores e o nome."""
+    aparencias = (
+        AparenciaDoTraco(espessura=2, traco="traco_longo", limite=200.0, contorno=True, nome_na_curva=True, ordem=1),
+        AparenciaDoTraco(desenho="area", limite=150.0, dos_dois_lados=True, opacidade=0.6),
+        AparenciaDoTraco(desenho="hastes", marcador="losango", espacamento=30),
+        AparenciaDoTraco(desenho="linha_e_pontos", marcador="x", traco="proprio", padrao=(4.0, 1.5)),
+        AparenciaDoTraco(desenho="degraus"),
+    )
+    receitas = [replace(TENSAO, nome=f"V_{k}", cor=k, faixa=k, aparencia=a) for k, a in enumerate(aparencias)]
+    figura = Figura("f", "Aparencias", "ieee_1", altura_mm=150.0, paineis=(Painel("a", vista="v"),))
+    return figura, {"v": _vista("v", *receitas)}, DadosVestidos(20_000, janela=(0.0, 0.0004))
+
+
 CASOS = {
+    "aparencias": _aparencias,
     "tempo": lambda: (FIGURA, VISTAS, Dados(200_000)),
     "legenda": lambda: (
         Figura("f", "Legenda", "ieee_1", paineis=(Painel("a", vista="v"),)),

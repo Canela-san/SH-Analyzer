@@ -19,6 +19,7 @@ from supraharmonicos.api import Cancelado
 
 from .desenho import aquecimento
 from .desenho.anotacoes import girar_as_formas
+from .desenho.aparencia import encher, encher_o_log
 from .desenho.base import (  # noqa: F401 (reexportados)
     COLUNAS_POR_PIXEL,
     DPI_DO_LEIAUTE,
@@ -314,12 +315,13 @@ def _reduzir(curva: _Curva, *, exato: bool, todos: bool, ler: Callable[[int], No
     k0, k1, i0, i1 = _colunas_e_janela(curva)
     if curva.desenho_log is not None:
         x, y = envoltoria_log(curva.desenho_log, xa, xb, max(2, k1 - k0))
-        curva.linha.set_data(np.asarray(x) * curva.fator_x, y)
+        encher_o_log(curva, np.asarray(x) * curva.fator_x, np.asarray(y))
         return
     if i1 <= i0:
         curva.linha.set_data([], [])
         return
-    if todos or i1 - i0 <= 4 * (k1 - k0):
+    denso = i1 - i0 > 4 * (k1 - k0)
+    if todos or not denso:
         posicoes = np.arange(i0, i1, dtype=np.float64)
         valores = np.asarray(curva.valores[i0:i1], np.float64)
     else:
@@ -347,5 +349,4 @@ def _reduzir(curva: _Curva, *, exato: bool, todos: bool, ler: Callable[[int], No
                     _REDUZIDAS[chave] = (referencia, bordas, posicoes, valores)
                 while len(_REDUZIDAS) > REDUZIDAS_GUARDADAS:
                     _REDUZIDAS.popitem(last=False)
-    x = (curva.x0 + posicoes * curva.passo) * curva.fator_x
-    curva.linha.set_data(x, (valores * curva.escala + curva.deslocamento) * curva.fator_y)
+    encher(curva, posicoes, valores, denso=denso)

@@ -433,6 +433,7 @@ class AreaDeAnalise(QObject):
         widget = VistaDeTempo(vista, self.projeto, self.janela.selecao, materializacoes=self.janela.materializacoes)
         widget.pontos_do_ima.eventos = self._eventos_do_traco
         widget.tracoClicado.connect(self._traco_clicado)
+        widget.barra_do_traco.inspetorPedido.connect(self._abrir_a_aparencia)
         widget.regiaoMudou.connect(self._regiao_mudou)
         widget.regiaoMudou.connect(lambda *_a, v=vista: self.exibicaoMudou.emit(v))
         widget.semRegiao.connect(self._sem_regiao)
@@ -505,6 +506,8 @@ class AreaDeAnalise(QObject):
             memoria=self.janela.memoria,
         )
         widget.tracoClicado.connect(self._traco_clicado)
+        if isinstance(widget, VistaDeEspectro):
+            widget.barra_do_traco.inspetorPedido.connect(self._abrir_a_aparencia)
         widget.semRegiao.connect(self._sem_regiao)
         widget.medidasMudaram.connect(self._medidas_da_vista)
         if vista.tipo == "espectro":
@@ -970,6 +973,11 @@ class AreaDeAnalise(QObject):
             )
 
     # ------------------------------------------------------------------ a seleção
+
+    def _abrir_a_aparencia(self) -> None:
+        """O "…" da barra na curva: o inspetor aberto, com todas as opções da aparência à vista."""
+        self.janela.dock_inspetor.show()
+        self.inspetor.do_traco.mostrar_a_aparencia()
 
     def _traco_clicado(self, traco: Traco | None, modificadores) -> None:
         selecao = self.janela.selecao

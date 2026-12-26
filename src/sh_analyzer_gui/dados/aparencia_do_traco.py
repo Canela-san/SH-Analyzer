@@ -55,6 +55,9 @@ OPACIDADE = (0.1, 1.0)
 TAMANHO = (2.0, 16.0)
 ESPACAMENTO = (0, 400)
 MAXIMO_DO_PADRAO = 8
+OPACIDADE_DA_AREA = 0.25
+FOLGA_DO_CONTORNO = 1.5
+"""O que o contorno passa de cada lado da linha, em px."""
 _COR = re.compile(r"^#[0-9a-f]{6}$")
 
 
@@ -79,6 +82,18 @@ def _escolha(valor, opcoes, o_que: str):
     if isinstance(valor, bool) or valor not in opcoes:
         raise AparenciaInvalida(f"{o_que} desconhecido: {valor!r} (use {', '.join(map(str, opcoes))})")
     return valor
+
+
+def passo_dos_marcadores(px_por_amostra: float, espaco_px: float) -> int:
+    """De quantas em quantas amostras vai um marcador, para haver ``espaco_px`` entre eles: 1, 2, 5, 10, 20... Contado da
+    amostra 0, o marcador fica na amostra dele quando a janela anda."""
+    if px_por_amostra <= 0 or not math.isfinite(px_por_amostra):
+        return 1
+    precisa = espaco_px / px_por_amostra
+    if precisa <= 1:
+        return 1
+    decada = 10 ** math.floor(math.log10(precisa))
+    return int(next(m * decada for m in (1, 2, 5, 10) if m * decada >= precisa * (1 - 1e-9)))
 
 
 @dataclass(frozen=True)
@@ -190,4 +205,13 @@ PALETAS = {
 }
 """As paletas prontas, além das cores do tema: a de Okabe e Ito, e a Set1 e a Dark2 do ColorBrewer."""
 
-__all__ = ["AparenciaDoTraco", "AparenciaInvalida", "COM_MARCADORES", "DESENHOS", "MARCADORES", "PALETAS", "TRACOS"]
+__all__ = [
+    "AparenciaDoTraco",
+    "AparenciaInvalida",
+    "COM_MARCADORES",
+    "DESENHOS",
+    "MARCADORES",
+    "PALETAS",
+    "TRACOS",
+    "passo_dos_marcadores",
+]

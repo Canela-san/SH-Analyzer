@@ -27,7 +27,13 @@ from pyqtgraph import functions as fn
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QFontMetricsF, QImage, QPainter, QPainterPath, QPen, QPolygonF, QTransform
 
-from ..dados.aparencia_do_traco import COM_MARCADORES, AparenciaDoTraco
+from ..dados.aparencia_do_traco import (
+    COM_MARCADORES,
+    FOLGA_DO_CONTORNO,
+    OPACIDADE_DA_AREA,
+    AparenciaDoTraco,
+    passo_dos_marcadores,
+)
 from ..dados.consulta import Amostras, Envoltoria
 from ..tema.fontes import fonte_da_interface
 from ..tema.tokens import TAMANHOS
@@ -44,9 +50,7 @@ ORCAMENTO_MS = 5.0
 """Por traço: dois deles, com o resto do quadro, ficam abaixo de 16 ms."""
 PONTOS_DIRETOS = 256
 """Até tantos pontos, o próprio QPainter engrossa a linha depressa."""
-OPACIDADE_DA_AREA = 0.25
 OPACIDADE_DO_VAO = 0.3
-FOLGA_DO_CONTORNO = 1.5
 FORMATO = QImage.Format.Format_ARGB32_Premultiplied
 
 
@@ -77,18 +81,6 @@ def dilatar(alto: np.ndarray, baixo: np.ndarray, raio: float) -> tuple[np.ndarra
         np.maximum(novo_baixo[k:], baixo[:-k] + h, out=novo_baixo[k:])
         np.maximum(novo_baixo[:-k], baixo[k:] + h, out=novo_baixo[:-k])
     return novo_alto, novo_baixo
-
-
-def passo_dos_marcadores(px_por_amostra: float, espaco_px: float) -> int:
-    """De quantas em quantas amostras vai um marcador, para haver ``espaco_px`` entre eles: 1, 2, 5, 10, 20... Contado da
-    amostra 0, o marcador fica na amostra dele quando a janela anda."""
-    if px_por_amostra <= 0 or not math.isfinite(px_por_amostra):
-        return 1
-    precisa = espaco_px / px_por_amostra
-    if precisa <= 1:
-        return 1
-    decada = 10 ** math.floor(math.log10(precisa))
-    return int(next(m * decada for m in (1, 2, 5, 10) if m * decada >= precisa * (1 - 1e-9)))
 
 
 def no_cheio(x: np.ndarray, origem: float, padrao: list[float]) -> np.ndarray:

@@ -55,6 +55,7 @@ from ...modelo.objetos import Projeto, Traco, Vista
 from ...modelo.selecao import Selecao
 from ...servicos.memoria import MemoriaDosResultados
 from ...tema.aplicar import aparencia
+from .aparencia_do_traco import BarraDoTraco
 from .partes_do_espectro.barra import BarraDaVistaDeEspectro
 from .partes_do_espectro.comuns import (  # noqa: F401 (reexportados)
     AMOSTRAS_PARA_MOSTRAR_A_TAREFA,
@@ -128,6 +129,7 @@ class VistaDeEspectro(
         self._faixa_pedida: tuple[float, float] | None = None
         self._y_pedido: tuple[float, float] | None = None  # o Y do projeto (vale no primeiro desenho)
         self._montar()
+        self.barra_do_traco = BarraDoTraco(self, com_desenho=False)  # ao lado do clique numa curva (TRA-02)
         self._espera_da_envoltoria = QTimer(self)
         self._espera_da_envoltoria.setSingleShot(True)
         self._espera_da_envoltoria.setInterval(ESPERA_DA_ENVOLTORIA_MS)

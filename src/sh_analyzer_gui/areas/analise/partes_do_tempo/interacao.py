@@ -11,7 +11,7 @@ import math
 from typing import TYPE_CHECKING, cast
 
 import pyqtgraph as pg
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPointF, Qt
 from shiboken6 import isValid
 from supraharmonicos.api import ErroSHAN, trechos_ruins
 
@@ -39,6 +39,9 @@ class InteracaoDaVistaDeTempo:
     def _esc(self: VistaDeTempo) -> None:
         """O Esc: desarma o zoom em caixa, fecha a edição dos dados, larga a anotação e, por último, solta o cursor (as setas voltam a andar o
         gráfico)."""
+        if self.barra_do_traco.isVisible():
+            self.barra_do_traco.hide()
+            return
         if self.acao_caixa.isChecked():
             self.acao_caixa.setChecked(False)
             return
@@ -346,7 +349,12 @@ class InteracaoDaVistaDeTempo:
         )
 
     def _clicou(self: VistaDeTempo, x: float, y: float, modificadores) -> None:
-        self.tracoClicado.emit(self.traco_em(self.sender(), x, y), modificadores)
+        caixa = self.sender()
+        traco = self.traco_em(caixa, x, y)
+        self.tracoClicado.emit(traco, modificadores)
+        self.barra_do_traco.no_clique(
+            self.projeto, traco, self.grafico, caixa.mapViewToScene(QPointF(x, y)), modificadores
+        )
 
     # ------------------------------------------------------------------ Alt + arrastar (TR-07)
 

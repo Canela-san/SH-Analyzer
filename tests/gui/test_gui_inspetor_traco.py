@@ -10,6 +10,7 @@ pytest.importorskip("pytestqt")
 from capturas_sinteticas import escrever_bin  # noqa: E402
 from dialogos_falsos import DialogosFalsos  # noqa: E402
 from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtWidgets import QToolButton  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
 from sh_analyzer_gui.areas.analise.dois_pontos import escala_por_dois_pontos  # noqa: E402
 from sh_analyzer_gui.componentes.toast import Toast  # noqa: E402
@@ -55,7 +56,7 @@ def test_selecionar_um_traco_mostra_o_inspetor_dele(janela, tracos):
     assert insp.currentWidget() is insp.do_traco
     t = insp.do_traco
     assert t.titulo.text() == a.nome and t.nome.text() == a.nome and t.canal.text() == "0 · tensão (V)"
-    assert t.botoes_de_cor[0].isChecked() and t.visivel.isChecked() and t.faixa.value() == 1
+    assert t.aparencia_do_traco.amostras[0].isChecked() and t.visivel.isChecked() and t.faixa.value() == 1
     assert t.offset.unidade == "V" and t.ganho.text() == "1"
     janela.selecao.limpar()
     assert insp.currentWidget() is insp.vazio
@@ -67,7 +68,7 @@ def test_cada_campo_e_um_passo_de_desfazer(janela, tracos):
     t, pilha = janela.inspetor.do_traco, janela.projeto.pilha
     contagem = pilha.count()
     editar(t.nome, "V_A")
-    t.botoes_de_cor[4].click()
+    t.aparencia_do_traco.amostras[4].click()
     editar(t.ganho, "-2,5")
     editar(t.offset, "100m")
     editar(t.deslocamento, "4,2 ms")
@@ -88,7 +89,7 @@ def test_cada_campo_e_um_passo_de_desfazer(janela, tracos):
     for _ in range(7):
         pilha.undo()
     assert a.receita.nome != "V_A" and a.receita.cor == 0 and a.receita.visivel
-    assert t.nome.text() == a.nome and t.botoes_de_cor[0].isChecked()  # o inspetor acompanha o desfazer
+    assert t.nome.text() == a.nome and t.aparencia_do_traco.amostras[0].isChecked()  # o inspetor acompanha o desfazer
 
 
 def test_um_valor_igual_ou_recusado_nao_entra_na_pilha(janela, tracos):
@@ -100,7 +101,7 @@ def test_um_valor_igual_ou_recusado_nao_entra_na_pilha(janela, tracos):
     assert t.ganho.property("invalido") is True and "ganho" in t.ganho.toolTip()
     editar(t.nome, "   ")  # vazio: volta o nome
     assert t.nome.text() == a.nome
-    t.botoes_de_cor[0].click()  # a mesma cor
+    t.aparencia_do_traco.amostras[0].click()  # a mesma cor
     assert pilha.count() == contagem and a.receita.ganho == 1.0
 
 
@@ -113,14 +114,14 @@ def test_varios_tracos_mudam_juntos_num_passo_so(janela, tracos):
     assert t.ganho.text() == "" and t.ganho.placeholderText() == "vários"  # ganhos diferentes
     assert t.offset.text() == "0" and t.offset.unidade == ""  # o mesmo offset; unidades diferentes (V e A)
     assert t.faixa.value() == 0 and t.faixa.text() == "vários"  # faixas diferentes
-    assert not any(b.isChecked() for b in t.botoes_de_cor)
+    assert not any(b.isChecked() for b in t.aparencia_do_traco.amostras)
     contagem = pilha.count()
     t.ganho.editingFinished.emit()  # passar pelo campo sem digitar: nada
     assert pilha.count() == contagem
     editar(t.deslocamento, "1 ms")
     assert a.receita.deslocamento_s == b.receita.deslocamento_s == pytest.approx(1e-3)
     assert pilha.count() == contagem + 1 and pilha.undoText() == "Mudar o deslocamento no tempo de 2 traços"
-    inverter = [w for w in t.findChildren(type(t.botoes_de_cor[0])) if w.objectName() == "botao_inverter"][0]
+    inverter = [w for w in t.findChildren(QToolButton) if w.objectName() == "botao_inverter"][0]
     inverter.click()  # cada um troca o sinal do seu, num passo
     assert (a.receita.ganho, b.receita.ganho) == (-1.0, -3.0) and pilha.count() == contagem + 2
     pilha.undo()

@@ -253,6 +253,8 @@ def _estilo(artista, nomes) -> dict:
         valor: Any = getattr(artista, f"get_{nome}")()
         if nome == "marker" and (giro := getattr(artista, "_sh_giro_da_marca", 0.0)):
             valor = {"forma": valor, "giro": giro}
+        if nome == "linestyle" and (padrao := getattr(artista, "_sh_tracejado", None)):
+            valor = {"padrao": padrao}  # em espessuras da linha
         if nome.endswith("color") and not (isinstance(valor, str) and valor in ("none", "auto")):
             valor = to_hex(valor, keep_alpha=True)
         estilo[nome] = _json_simples(valor)
