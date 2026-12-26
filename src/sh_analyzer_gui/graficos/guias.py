@@ -12,6 +12,7 @@ losango no quadrante, o X na interseção.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from typing import Any, cast
 
 import numpy as np
@@ -100,41 +101,82 @@ class MarcaDoIma(pg.GraphicsObject):
             p.drawText(self._etiqueta.adjusted(6, 3, -6, -3), int(Qt.AlignmentFlag.AlignLeft), self.texto)
 
 
+def _ponta(p: QPainter) -> None:
+    p.drawRect(QRectF(-R + 1, -R + 1, 2 * R - 2, 2 * R - 2))
+
+
+def _meio(p: QPainter) -> None:
+    p.drawPolygon(QPolygonF([QPointF(0, -R), QPointF(R, R * 0.8), QPointF(-R, R * 0.8)]))
+
+
+def _centro(p: QPainter) -> None:
+    p.drawEllipse(QPointF(0, 0), R, R)
+    p.drawEllipse(QPointF(0, 0), 0.6, 0.6)
+
+
+def _quadrante(p: QPainter) -> None:
+    p.drawPolygon(QPolygonF([QPointF(0, -R), QPointF(R, 0), QPointF(0, R), QPointF(-R, 0)]))
+
+
+def _xis(p: QPainter) -> None:
+    p.drawLine(QLineF(-R, -R, R, R))
+    p.drawLine(QLineF(-R, R, R, -R))
+
+
+def _perpendicular(p: QPainter) -> None:
+    p.drawPolyline(QPolygonF([QPointF(-R, -R), QPointF(-R, R), QPointF(R, R)]))
+    p.drawPolyline(QPolygonF([QPointF(-R, 0), QPointF(0, 0), QPointF(0, R)]))
+
+
+def _tangente(p: QPainter) -> None:
+    p.drawEllipse(QPointF(0, 1.5), R - 1.5, R - 1.5)
+    p.drawLine(QLineF(-R, -R + 1.5, R, -R + 1.5))
+
+
+def _proximo(p: QPainter) -> None:
+    p.drawPolygon(QPolygonF([QPointF(-R, -R), QPointF(R, -R), QPointF(-R, R), QPointF(R, R)]))
+
+
+def _extremo(p: QPainter, s: int) -> None:
+    """O pico (``s`` = 1) e o vale (-1)."""
+    p.drawPolyline(QPolygonF([QPointF(-R, s * R * 0.8), QPointF(0, 0), QPointF(R, s * R * 0.8)]))
+    p.drawLine(QLineF(-R, -s * 3, R, -s * 3))
+
+
+def _angulo(p: QPainter) -> None:
+    p.drawEllipse(QPointF(0, 0), R - 1, R - 1)
+    p.drawLine(QLineF(0, 0, (R - 1) * math.cos(math.pi / 4), -(R - 1) * math.sin(math.pi / 4)))
+
+
+def _amostra(p: QPainter) -> None:
+    p.drawEllipse(QPointF(0, 0), R - 2.5, R - 2.5)
+
+
+def _zero(p: QPainter) -> None:
+    """O círculo cortado pela horizontal."""
+    p.drawEllipse(QPointF(0, 0), R - 1, R - 1)
+    p.drawLine(QLineF(-R - 1, 0, R + 1, 0))
+
+
+SIMBOLOS: dict[str, Callable[[QPainter], None]] = {
+    "ponta": _ponta,
+    "meio": _meio,
+    "centro": _centro,
+    "quadrante": _quadrante,
+    "x": _xis,
+    "perpendicular": _perpendicular,
+    "tangente": _tangente,
+    "proximo": _proximo,
+    "pico": lambda p: _extremo(p, 1),
+    "vale": lambda p: _extremo(p, -1),
+    "angulo": _angulo,
+    "amostra": _amostra,
+}
+
+
 def desenhar_simbolo(p: QPainter, simbolo: str) -> None:
-    """A marca ``simbolo`` em volta do zero, com a caneta do pintor."""
-    r = R
-    if simbolo == "ponta":
-        p.drawRect(QRectF(-r + 1, -r + 1, 2 * r - 2, 2 * r - 2))
-    elif simbolo == "meio":
-        p.drawPolygon(QPolygonF([QPointF(0, -r), QPointF(r, r * 0.8), QPointF(-r, r * 0.8)]))
-    elif simbolo == "centro":
-        p.drawEllipse(QPointF(0, 0), r, r)
-        p.drawEllipse(QPointF(0, 0), 0.6, 0.6)
-    elif simbolo == "quadrante":
-        p.drawPolygon(QPolygonF([QPointF(0, -r), QPointF(r, 0), QPointF(0, r), QPointF(-r, 0)]))
-    elif simbolo == "x":
-        p.drawLine(QLineF(-r, -r, r, r))
-        p.drawLine(QLineF(-r, r, r, -r))
-    elif simbolo == "perpendicular":
-        p.drawPolyline(QPolygonF([QPointF(-r, -r), QPointF(-r, r), QPointF(r, r)]))
-        p.drawPolyline(QPolygonF([QPointF(-r, 0), QPointF(0, 0), QPointF(0, r)]))
-    elif simbolo == "tangente":
-        p.drawEllipse(QPointF(0, 1.5), r - 1.5, r - 1.5)
-        p.drawLine(QLineF(-r, -r + 1.5, r, -r + 1.5))
-    elif simbolo == "proximo":
-        p.drawPolygon(QPolygonF([QPointF(-r, -r), QPointF(r, -r), QPointF(-r, r), QPointF(r, r)]))
-    elif simbolo in ("pico", "vale"):
-        s = 1 if simbolo == "pico" else -1
-        p.drawPolyline(QPolygonF([QPointF(-r, s * r * 0.8), QPointF(0, 0), QPointF(r, s * r * 0.8)]))
-        p.drawLine(QLineF(-r, -s * 3, r, -s * 3))
-    elif simbolo == "angulo":
-        p.drawEllipse(QPointF(0, 0), r - 1, r - 1)
-        p.drawLine(QLineF(0, 0, (r - 1) * math.cos(math.pi / 4), -(r - 1) * math.sin(math.pi / 4)))
-    elif simbolo == "amostra":
-        p.drawEllipse(QPointF(0, 0), r - 2.5, r - 2.5)
-    else:  # o zero: o círculo cortado pela horizontal
-        p.drawEllipse(QPointF(0, 0), r - 1, r - 1)
-        p.drawLine(QLineF(-r - 1, 0, r + 1, 0))
+    """A marca ``simbolo`` em volta do zero, com a caneta do pintor (a do zero, para um que não tem a sua)."""
+    SIMBOLOS.get(simbolo, _zero)(p)
 
 
 class CurvaDeReferencia(pg.GraphicsObject):

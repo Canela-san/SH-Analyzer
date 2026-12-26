@@ -1,7 +1,7 @@
 # SH-Analyzer: o plano da v1.5 (23/12/2026)
 
-**O andamento:** a onda 1, a dos consertos, saiu na v1.4.8 (a seção 2.5 diz o que mudou no caminho). As outras quatro são uma
-proposta, à espera do dono do projeto.
+**O andamento:** a onda 1, a dos consertos, saiu na v1.4.8 (a seção 2.5 diz o que mudou no caminho), e a onda 2, a dos
+gráficos, na v1.4.9 (a seção 4.6). As outras três são uma proposta, à espera do dono do projeto.
 
 A varredura foi feita sobre a v1.4.7 (commit `636886e`), usando o aplicativo sem tela: cada vista e cada área
 fotografada, os números conferidos contra um sinal de resposta conhecida, 4 453 cliques, teclas e ações ao acaso, e o
@@ -22,8 +22,9 @@ até no computador fraco. O que falta está em quatro lugares:
    - abrir a aba Anotações faz o painel de baixo **cobrir o inspetor** em telas de notebook;
    - os **caches não sabem de que versão são**, e atualizar com o programa aberto o quebra.
 2. **A tela de carregamento** tinha o contorno porque o COSMIC define uma variável que desligava o conserto anterior
-   (consertado na v1.4.8; os desenhos novos são da onda 2).
-3. **Os gráficos** não ajudam a mão: o cursor não gruda em nada, e a cor é a única aparência de um traço.
+   (consertado na v1.4.8; os desenhos novos saíram na v1.4.9).
+3. **Os gráficos** não ajudavam a mão: o cursor não grudava em nada, e a cor era a única aparência de um traço (feito na
+   v1.4.9).
 4. **As Figuras** são um formulário em volta de uma imagem. Cada edição redesenha a página inteira (0,36 s aqui, 0,71 s no
    computador fraco), e não há formas, alinhamento, camadas nem página de tamanho livre.
 
@@ -306,6 +307,32 @@ olho, 1 pixel de erro em cada cursor dá ±0,34 Hz na frequência de um ciclo. C
 **GRA-04: a aparência do gráfico** · P2 · M
 - O fundo, a grade, a letra e a cor dos cursores, com três conjuntos prontos: o do tema, Osciloscópio e Publicação.
 
+### 4.6 O que a onda 2 achou e mudou
+
+As medidas, com dois traços numa janela de 1460 por 840 pixels (a 200 %, 2920 por 1680 do dispositivo), por quadro do
+arrasto:
+
+| O que está na tela | 100 % | 200 % |
+|---|---|---|
+| Os traços de fábrica, de perto | 4 a 6 ms | 8 a 11 ms |
+| Os traços de fábrica, a captura inteira | 9 ms | 15,5 ms (eram 20) |
+| Os traços de 3 px, de perto | 4 a 6 ms | 8 a 11 ms |
+| Os traços de 3 px, a captura inteira | 9 a 10 ms | 15 a 16 ms |
+| A volta do desenho inteiro, ao soltar (3 px, por traço) | 2 a 6 ms | 5 a 26 ms |
+
+Um defeito antigo apareceu no caminho, e foi consertado: **a cor pela metade nas telas com escala**. A 200 %, o traço saía com
+a cor misturada ao fundo, e os pontos das amostras, quatro vezes menores. A espessura da caneta já era em pixels da tela, e o
+código a dividia de novo.
+
+O que saiu diferente do planejado:
+
+- **IMA-02:** o cruzamento com a curva de limite não foi feito. Ela só existe no perfil das bandas, onde não há cursores.
+- **TRA-03:** em vez de um só jeito de pintar, a envoltória escolhe o mais barato a cada quadro (`graficos/colunas.py`): um
+  polígono, uma máscara feita com o NumPy ou uma linha por coluna, sempre com os mesmos pixels. A 200 %, se nem assim o quadro
+  cabe, as colunas ficam mais largas enquanto a janela anda, e voltam a um pixel quando ela para.
+- **GRA-01:** o PNG e o PDF das Figuras não levam a faixa: a resolução deles mostra os ciclos.
+- **TEL-02:** as três telas de antes também foram refeitas por dentro. As onze ficam em até 8 ms por quadro, também a 200 %.
+
 ---
 
 ## 5. As Figuras: o estúdio
@@ -488,7 +515,7 @@ testes de cada passo.
 
 ## 11. As metas
 
-"Hoje" é a v1.4.7. As quatro da onda 1 foram alcançadas na v1.4.8.
+"Hoje" é a v1.4.7. As quatro da onda 1 foram alcançadas na v1.4.8, e as duas da onda 2, na v1.4.9.
 
 | Medida | Hoje | Alvo | Onda |
 |---|---|---|---|
@@ -496,8 +523,8 @@ testes de cada passo.
 | Painel sobre painel a 1 280 px | 301 px | 0 | 1 ✓ |
 | Resultado antigo usado depois de atualizar | possível | impossível (teste) | 1 ✓ |
 | Página vazia ao abrir a primeira figura | 0,8 a 3,4 s | 0 | 1 ✓ |
-| Frequência de um ciclo medida com os cursores | ±0,34 Hz, a olho | ±0,001 Hz | 2 |
-| Opções de aparência de um traço | 1 | 8 | 2 |
+| Frequência de um ciclo medida com os cursores | ±0,34 Hz, a olho | ±0,001 Hz | 2 ✓ |
+| Opções de aparência de um traço | 1 | 8 | 2 ✓ |
 | Mover um objeto da figura | 0,36 s | < 16 ms | 3 |
 | Mudar um texto da figura | 0,36 s | < 30 ms | 3 |
 | Objetos livres na página | 1 tipo | 14 tipos | 3 |

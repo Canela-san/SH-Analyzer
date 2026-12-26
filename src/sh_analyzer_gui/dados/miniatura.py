@@ -46,7 +46,7 @@ class Miniatura:
     tracos: list[TracoDaMiniatura]
 
 
-def montar(tracos: Iterable[tuple[int, int, float, float, Amostras | Envoltoria]]) -> Miniatura | None:
+def montar(tracos: Iterable[tuple[int, int | str, float, float, Amostras | Envoltoria]]) -> Miniatura | None:
     """``tracos``: a faixa, a cor, o começo e o fim (s) e a consulta da captura inteira. ``None`` sem nada que desenhar."""
     prontos = []
     for faixa, cor, t0, t1, consulta in list(tracos)[:MAXIMO_DE_TRACOS]:

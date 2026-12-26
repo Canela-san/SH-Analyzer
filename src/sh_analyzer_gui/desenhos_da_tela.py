@@ -8,6 +8,7 @@ linhas do espectrograma e do relevo são guardadas.
 
 from __future__ import annotations
 
+import itertools
 import math
 import random
 from collections import OrderedDict
@@ -127,7 +128,8 @@ def _tracar(p: QPainter, linha: QPolygonF, cor: QColor, largura: float) -> None:
     caneta = QPen(cor, largura)
     caneta.setCapStyle(Qt.PenCapStyle.SquareCap)
     p.setPen(caneta)
-    p.drawLines([QLineF(linha[i], linha[i + 1]) for i in range(len(linha) - 1)])
+    pontos = linha.toList()
+    p.drawLines([QLineF(a, b) for a, b in itertools.pairwise(pontos)])
 
 
 def _com_halo(p: QPainter, linha: QPolygonF, cor: str, largura: float, halo: float) -> None:

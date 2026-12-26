@@ -35,8 +35,8 @@ def vista(qtbot):
         (piramide,) = construir(valores)
         item = TracoLOD(piramide, valores, FS, cor="#7dd3fc")
         w.addItem(item)
-        w.setYRange(-150, 150, padding=0)
-        w.setXRange(x0, x1, padding=0)
+        w.getViewBox().setYRange(-150, 150, padding=0)
+        w.getViewBox().setXRange(x0, x1, padding=0)
         qtbot.waitUntil(lambda: item.pinturas > 0 and item.consulta is not None, timeout=3_000)
         return item
 
@@ -115,7 +115,7 @@ def _linha_por_linha(n: int, altura: int, colunas) -> QImage:
 @pytest.mark.parametrize("recorte", [None, QRect(40, 30, 333, 171)])
 def test_as_colunas_pintam_os_mesmos_pixels_uma_a_uma(qapp, monkeypatch, passo, ruido, altura, jeito, recorte):
     """O polígono (o contorno liso), a máscara (o picado, também com o que sai da tela) e as linhas (as curtas)."""
-    usado = [] if jeito else ["qualquer um"]
+    usado: list[object] = [] if jeito else ["qualquer um"]
     if jeito:
         original = getattr(colunas, jeito)
         monkeypatch.setattr(colunas, jeito, lambda *a: usado.append(1) or original(*a))

@@ -349,7 +349,7 @@ class InteracaoDaVistaDeTempo:
         )
 
     def _clicou(self: VistaDeTempo, x: float, y: float, modificadores) -> None:
-        caixa = self.sender()
+        caixa = cast("CaixaDaFaixa", self.sender())
         traco = self.traco_em(caixa, x, y)
         self.tracoClicado.emit(traco, modificadores)
         self.barra_do_traco.no_clique(

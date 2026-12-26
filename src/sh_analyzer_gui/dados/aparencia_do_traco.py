@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, fields, replace
+from typing import Any
 
 from .tipos_de_vista import N_
 
@@ -184,7 +185,10 @@ class AparenciaDoTraco:
         if not isinstance(dados, dict):
             raise AparenciaInvalida(f"a aparência do traço é inválida: {dados!r}")
         conhecidos = {f.name for f in fields(cls)}
-        return cls(**{k: tuple(v) if isinstance(v, list) else v for k, v in dados.items() if k in conhecidos})
+        valores: dict[str, Any] = {
+            k: tuple(v) if isinstance(v, list) else v for k, v in dados.items() if k in conhecidos
+        }
+        return cls(**valores)
 
 
 _PADRAO = AparenciaDoTraco()

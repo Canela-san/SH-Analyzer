@@ -1,5 +1,7 @@
 """A aparência de um traço (``dados/aparencia_do_traco.py``): os limites, o que vai para o projeto e a receita."""
 
+from typing import Any
+
 import pytest
 from sh_analyzer_gui.dados.aparencia_do_traco import PALETAS, AparenciaDoTraco, AparenciaInvalida
 from sh_analyzer_gui.dados.receita import ReceitaDoTraco, ReceitaInvalida
@@ -31,13 +33,14 @@ def test_a_mudada_vai_e_volta():
 
 def test_so_a_cor_e_a_ordem_ficam_no_caminho_rapido():
     assert AparenciaDoTraco(cor="#123456", ordem=-1).simples
-    for campos in (
+    casos: tuple[dict[str, Any], ...] = (
         {"espessura": 2},
         {"opacidade": 0.5},
         {"traco": "tracejado"},
         {"desenho": "area"},
         {"contorno": True},
-    ):
+    )
+    for campos in casos:
         assert not AparenciaDoTraco(**campos).simples
 
 

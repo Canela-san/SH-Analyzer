@@ -266,7 +266,10 @@ class PincelDoTraco:
         vb = item.getViewBox()
         if vb is None:
             return None
-        caixa = t.mapRect(item.mapRectFromView(vb.viewRect()).normalized())
+        visivel = item.mapRectFromView(vb.viewRect())
+        if visivel is None:
+            return None
+        caixa = t.mapRect(visivel.normalized())
         return caixa if 1 <= caixa.width() < 1e5 and 1 <= caixa.height() < 1e5 else None
 
     def _compor(self, item: TracoLOD, t: QTransform, dpr: float, canto: tuple[int, int], tamanho) -> QImage:

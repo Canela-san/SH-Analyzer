@@ -34,6 +34,20 @@ F_MINIMA_HZ = 45.0
 FOLGA_NA_TELA = 0.08
 
 
+def _achar_os_zeros(planos: list[tuple], cancelado) -> tuple[dict, str] | None:
+    """Os pontos da onda de cada traço dos ``planos`` e o motivo do primeiro sem eles (numa tarefa, fora da interface)."""
+    achados, motivo = {}, ""
+    for traco, chave, inicio, fim, fonte, r, contexto in planos:
+        if cancelado():
+            return None
+        try:
+            valores, t0, taxa = valores_no_trecho(fonte, r, inicio, fim, contexto)
+            achados[traco] = (chave, onda.achar(valores, taxa, t0=t0))
+        except (onda.SemPontos, ErroSHAN, OSError) as erro:
+            motivo = motivo or str(erro)
+    return achados, motivo
+
+
 class MedidorDeCiclos(QObject):
     def __init__(self, vista: VistaDeTempo):
         super().__init__(vista)
@@ -88,7 +102,31 @@ class MedidorDeCiclos(QObject):
             return False
         ligados = vista.cursores is not None
         partida = min(vista.cursores) if vista.cursores is not None else janela[0]
-        planos = []
+        planos = self._planejar(tracos, n, partida)
+        if not planos:
+            return False
+
+        def chegou(tarefa) -> None:
+            if isValid(self) and isValid(self.vista) and tarefa is self._tarefa:
+                self._tarefa = None
+                if tarefa.estado == "concluida" and tarefa.resultado is not None:
+                    self._por(n, partida, ligados, *tarefa.resultado)
+
+        if self._tarefa is not None:
+            self._tarefa.cancelar()
+        self._tarefa = vista.materializacoes.tarefas.iniciar(
+            "Medir ciclos",
+            lambda _progresso, cancelado: _achar_os_zeros(planos, cancelado),
+            "medir ciclos",
+            mostrar=False,
+            ao_terminar=chegou,
+        )
+        return True
+
+    def _planejar(self, tracos, n: int, partida: float) -> list[tuple]:
+        """O trecho a ler de cada traço para achar os zeros de ``n`` ciclos a partir de ``partida``; vazio (com o aviso)
+        se não cabe de uma vez."""
+        vista, planos = self.vista, []
         for traco in tracos:
             fonte, r = vista._fonte_do(traco), traco.receita
             chave = vista.pontos_do_ima.chave_dos_dados(traco)
@@ -100,36 +138,10 @@ class MedidorDeCiclos(QObject):
                 cabem = math.floor(onda.MAXIMO_DE_AMOSTRAS / fonte.canal(r.canal).taxa_hz * F_MINIMA_HZ)
                 cabem -= 2 * onda.MARGEM_CICLOS + 2
                 self._dizer(idioma.t("Ciclos demais para medir de uma vez: até {} nesta captura").format(max(cabem, 1)))
-                return False
+                return []
             contexto = None if r.cadeia.vazia else vista.materializacoes.contexto(fonte, r.canal)
             planos.append((traco, chave, inicio, fim, fonte, r, contexto))
-        if not planos:
-            return False
-
-        def contar(_progresso, cancelado):
-            achados, motivo = {}, ""
-            for traco, chave, inicio, fim, fonte, r, contexto in planos:
-                if cancelado():
-                    return None
-                try:
-                    valores, t0, taxa = valores_no_trecho(fonte, r, inicio, fim, contexto)
-                    achados[traco] = (chave, onda.achar(valores, taxa, t0=t0))
-                except (onda.SemPontos, ErroSHAN, OSError) as erro:
-                    motivo = motivo or str(erro)
-            return achados, motivo
-
-        def chegou(tarefa) -> None:
-            if isValid(self) and isValid(self.vista) and tarefa is self._tarefa:
-                self._tarefa = None
-                if tarefa.estado == "concluida" and tarefa.resultado is not None:
-                    self._por(n, partida, ligados, *tarefa.resultado)
-
-        if self._tarefa is not None:
-            self._tarefa.cancelar()
-        self._tarefa = vista.materializacoes.tarefas.iniciar(
-            "Medir ciclos", contar, "medir ciclos", mostrar=False, ao_terminar=chegou
-        )
-        return True
+        return planos
 
     def _por(self, n: int, partida: float, ligados: bool, achados: dict, motivo: str) -> None:
         self._pontos = achados
@@ -192,7 +204,9 @@ class MedidorDeCiclos(QObject):
             if q is None:
                 continue
             y = self.vista._tempo_de(outro)
-            fase = onda.fase_entre(p, q, [(x.no_traco(t), y.no_traco(t)) for t in np.linspace(*regiao, 65)])
+            fase = onda.fase_entre(
+                p, q, [(x.no_traco(t), y.no_traco(t)) for t in np.linspace(regiao[0], regiao[1], 65)]
+            )
             if fase is not None:
                 fases[outro] = fase
         return fases

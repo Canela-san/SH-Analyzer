@@ -91,7 +91,7 @@ def _linhas(p: QPainter, coluna, topo, base, cor: QColor, passo: int) -> None:
     p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(cor)
-    p.drawRects(*retangulos.drawargs())
+    p.drawRects(*retangulos.drawargs())  # pyright: ignore[reportCallIssue, reportArgumentType] (o ponteiro do PyQtGraph)
 
 
 def _mascara(p: QPainter, coluna, topo, base, cor: QColor, visivel: QRect, passo: int) -> None:

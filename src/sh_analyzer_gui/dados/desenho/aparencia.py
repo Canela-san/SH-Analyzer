@@ -161,7 +161,7 @@ class Vestido:
         x, y, marcas = pontos
         linha.set_data(x, y)
         if self.com_marcas:
-            linha.set_markevery(np.flatnonzero(marcas).tolist())  # pyright: ignore[reportArgumentType]
+            linha.set_markevery(np.flatnonzero(marcas).tolist())
 
     def _por_o_nome(self, x: np.ndarray, y: np.ndarray) -> None:
         assert self.nome is not None

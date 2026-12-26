@@ -42,7 +42,8 @@ class CurvaComPincel(pg.PlotCurveItem):
 
     def _ponta(self, x, y):
         vb = self.getViewBox()
-        direita = self.mapRectFromView(vb.viewRect()).right() if vb is not None else x[-1]
+        visivel = self.mapRectFromView(vb.viewRect()) if vb is not None else None
+        direita = visivel.right() if visivel is not None else x[-1]
         i = max(int((x <= direita).sum()) - 1, 0)
         return QPointF(float(x[i]), float(y[i]))
 

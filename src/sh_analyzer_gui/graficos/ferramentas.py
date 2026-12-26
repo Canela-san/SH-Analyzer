@@ -322,10 +322,7 @@ class FerramentasDosGraficos(QObject):
                 a.triggered.connect(lambda _=False, x=dx, y=dy, g=grande, c=ctrl: self.seta(x, y, g, ctrl=c))
                 self.acoes_das_setas.append(a)
         if ao_proximo is not None:
-            for seta, sentido in (("Left", -1), ("Right", 1)):
-                a = self._acao("", "Alt+" + seta)
-                a.triggered.connect(lambda _=False, s=sentido: ao_proximo(s))
-                self.acoes_das_setas.append(a)
+            self._setas_do_ima(ao_proximo)
         mais = [
             QKeySequence(Qt.Key.Key_Plus),
             QKeySequence(Qt.Key.Key_Equal),
@@ -349,6 +346,13 @@ class FerramentasDosGraficos(QObject):
         QTimer.singleShot(0, self.atualizar)
 
     # ------------------------------------------------------------------ as ações
+
+    def _setas_do_ima(self, ao_proximo: Callable[[int], object]) -> None:
+        """Alt e as setas dos lados: o cursor ativo no ponto do ímã seguinte."""
+        for seta, sentido in (("Left", -1), ("Right", 1)):
+            a = self._acao("", "Alt+" + seta)
+            a.triggered.connect(lambda _=False, s=sentido: ao_proximo(s))
+            self.acoes_das_setas.append(a)
 
     def _acao(
         self, texto: str, tecla=None, *, marcavel: bool = False, icone: str | None = None, dica: str | None = None

@@ -9,7 +9,7 @@ pontos que ele tem de seu. As interseções são contadas só entre o que passa 
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -151,38 +151,44 @@ def pontos_perto(
     (:data:`GRUPOS`). ``de``: de onde sai a linha que está sendo desenhada (a perpendicular e a tangente só existem
     com ela)."""
     tipos = {t for g in grupos for t in GRUPOS.get(g, ())}
+    candidatos = [(tipo, pontos) for f in formas for tipo, pontos in f.pontos.items()]
+    if de is not None:
+        candidatos += [par for f in formas for par in _da_linha(f, tipos, de)]
+    if tipos & {"intersecao", "proximo"}:
+        candidatos += _dos_segmentos(formas, x, y, raio)
     achados: dict[str, list[np.ndarray]] = {}
-
-    def por(tipo: str, pontos: np.ndarray) -> None:
-        if len(pontos):
+    for tipo, pontos in candidatos:
+        if tipo in tipos and len(pontos):
             perto = np.hypot(pontos[:, 0] - x, pontos[:, 1] - y) <= raio
             if perto.any():
                 achados.setdefault(tipo, []).append(pontos[perto])
+    return {tipo: np.concatenate(partes) for tipo, partes in achados.items()}
 
-    do_lado = []  # os segmentos de cada forma que passam perto do mouse
+
+def _da_linha(f: Forma, tipos: set[str], de: tuple[float, float]) -> Iterator[tuple[str, np.ndarray]]:
+    """A tangente e a perpendicular à forma ``f`` da linha que sai de ``de``."""
+    if not len(f.segmentos):
+        return
+    if "tangente" in tipos and f.elipse is not None:
+        yield "tangente", _pares(*f.elipse.tangentes(*de))
+    if "perpendicular" in tipos:
+        yield "perpendicular", _pes(f, *de)
+
+
+def _dos_segmentos(formas: Sequence[Forma], x: float, y: float, raio: float) -> Iterator[tuple[str, np.ndarray]]:
+    """O ponto mais perto de cada forma e as interseções entre elas, só dos segmentos que passam a até ``raio`` px."""
+    do_lado: list[np.ndarray] = []
     for f in formas:
-        for tipo, pontos in f.pontos.items():
-            if tipo in tipos:
-                por(tipo, pontos)
-        if not len(f.segmentos) or not tipos & {"intersecao", "proximo", "perpendicular", "tangente"}:
+        if not len(f.segmentos):
             continue
         p, d = mais_perto_dos_segmentos(f.segmentos, x, y)
         perto = d <= raio
         if perto.any():
+            yield "proximo", p[[int(np.argmin(d))]]
             do_lado.append(f.segmentos[perto])
-            if "proximo" in tipos:
-                por("proximo", p[[int(np.argmin(d))]])
-        if de is None:
-            continue
-        if "tangente" in tipos and f.elipse is not None:
-            por("tangente", _pares(*f.elipse.tangentes(*de)))
-        if "perpendicular" in tipos:
-            por("perpendicular", _pes(f, *de))
-    if "intersecao" in tipos:
-        for i, a in enumerate(do_lado):
-            for b in do_lado[i + 1 :]:
-                por("intersecao", intersecoes(a, b))
-    return {tipo: np.concatenate(partes) for tipo, partes in achados.items()}
+    for i, a in enumerate(do_lado):
+        for b in do_lado[i + 1 :]:
+            yield "intersecao", intersecoes(a, b)
 
 
 def _pes(f: Forma, x: float, y: float) -> np.ndarray:

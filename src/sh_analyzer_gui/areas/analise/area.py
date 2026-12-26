@@ -506,11 +506,10 @@ class AreaDeAnalise(QObject):
             memoria=self.janela.memoria,
         )
         widget.tracoClicado.connect(self._traco_clicado)
-        if isinstance(widget, VistaDeEspectro):
-            widget.barra_do_traco.inspetorPedido.connect(self._abrir_a_aparencia)
         widget.semRegiao.connect(self._sem_regiao)
         widget.medidasMudaram.connect(self._medidas_da_vista)
         if vista.tipo == "espectro":
+            widget.barra_do_traco.inspetorPedido.connect(self._abrir_a_aparencia)
             widget.calculado.connect(self._espectro_calculado)
             widget.calculado.connect(lambda v=vista: self.exibicaoMudou.emit(v))
             widget.grafico.getViewBox().sigXRangeChanged.connect(lambda *_a, v=vista: self.exibicaoMudou.emit(v))

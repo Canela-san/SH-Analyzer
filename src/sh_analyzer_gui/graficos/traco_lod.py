@@ -717,12 +717,12 @@ class TracoLOD(pg.GraphicsObject):
             finitos = np.flatnonzero(np.isfinite(c.valores))
             if not len(finitos):
                 return None
-            i = finitos[-1]
+            i = int(finitos[-1])
             return QPointF(self.tempo_da_amostra(c.indices[i]), float(c.valores[i]))
         finitos = np.flatnonzero(np.isfinite(c.maximos))
         if not len(finitos):
             return None
-        i = finitos[-1]
+        i = int(finitos[-1])
         return QPointF(self.tempo_da_amostra(c.bordas[i + 1] - 1), float(max(c.maximos[i], c.minimos[i])))
 
     def amostras_em(self, x0: float, x1: float, maximo: int = 1 << 16) -> tuple[np.ndarray, np.ndarray]:

@@ -266,7 +266,7 @@ class EditorDaAparencia(QWidget):
         linha.addStretch(1)
 
         self.espessura = _Deslizante(
-            "espessura_do_traco", *(int(2 * v) for v in ESPESSURA), lambda v: decimal(f"{v:g} px"), 2.0
+            "espessura_do_traco", int(2 * ESPESSURA[0]), int(2 * ESPESSURA[1]), lambda v: decimal(f"{v:g} px"), 2.0
         )
         self.espessura.andou.connect(lambda v, marca: self._mudar(espessura=v, juntar=marca))
         self.traco = self._escolha("traco_da_curva", TRACOS, _icone_da_opcao)

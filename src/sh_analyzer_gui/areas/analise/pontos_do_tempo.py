@@ -204,6 +204,10 @@ class PontosDoTempo(QObject):
                 xs, ys = item.amostras_em(x0, x1)
                 perto.append((xs, ys))
                 yield from self._do_sinal(xs, ys, ajuste, nome)
+        yield from self._dos_cruzamentos(caixa, perto, ajuste)
+
+    def _dos_cruzamentos(self, caixa, perto: list[tuple], ajuste: DaVista) -> Iterable[Grupo]:
+        """Onde os traços ``perto`` do mouse se cruzam, e onde cruzam as linhas de nível."""
         if "cruzamentos" in ajuste.pontos:
             for i, um in enumerate(perto):
                 for outro in perto[i + 1 :]:

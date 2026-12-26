@@ -5,6 +5,8 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+from matplotlib.patches import Polygon
+from matplotlib.text import Annotation
 from sh_analyzer_gui.dados import desenho_da_figura as dd
 from sh_analyzer_gui.dados.aparencia_do_traco import AparenciaDoTraco
 from sh_analyzer_gui.dados.desenho.aparencia import partir_no_limite
@@ -16,6 +18,11 @@ from sh_analyzer_gui.dados.retoque import retocar
 from test_gui_desenho_da_figura import CORRENTE, TAXA, TENSAO, Dados, _vista
 
 PERTO, LONGE = (0.0, 0.0002), (0.0, 0.02)  # 80 amostras; 8 000
+
+
+def _marcas(linha) -> np.ndarray:
+    """Os índices dos pontos com marcador (sempre uma lista deles, nas curvas do aplicativo)."""
+    return np.asarray(linha.get_markevery(), dtype=int)
 
 
 class DadosVestidos(Dados):
@@ -87,7 +94,7 @@ def test_os_marcadores_ficam_nas_amostras(desenho, cada):
     pagina, _, dados = _pagina(AparenciaDoTraco(desenho=desenho, marcador="losango", tamanho=4))
     linha = _linhas(pagina)[0]
     x, y = np.asarray(linha.get_xdata()), np.asarray(linha.get_ydata())
-    marcas = linha.get_markevery()
+    marcas = _marcas(linha)
     amostras = (
         np.round(x[marcas] / 1e6 * TAXA).astype(int) if x[-1] > 1 else np.round(x[marcas] / 1e3 * TAXA).astype(int)
     )
@@ -104,7 +111,7 @@ def test_de_longe_a_linha_com_pontos_marca_amostras_de_verdade():
     pagina, _, dados = _pagina(AparenciaDoTraco(desenho="linha_e_pontos", espacamento=40), LONGE)
     linha = _linhas(pagina)[0]
     x, y = np.asarray(linha.get_xdata()), np.asarray(linha.get_ydata())
-    marcas = linha.get_markevery()
+    marcas = _marcas(linha)
     amostras = np.round(x[marcas] / 1e3 * TAXA).astype(int)
     assert 4 < len(marcas) < 60 and len(np.unique(np.diff(amostras))) == 1
     assert np.corrcoef(y[marcas], dados.canais[0][amostras])[0, 1] > 1 - 1e-9
@@ -147,8 +154,10 @@ def test_a_area_o_nome_e_os_degraus():
     pagina, _, _ = _pagina(AparenciaDoTraco(desenho="area", nome_na_curva=True), LONGE)
     eixo = pagina.mpl.axes[0]
     (area,) = eixo.patches
+    assert isinstance(area, Polygon)
     assert area.get_zorder() < _linhas(pagina)[0].get_zorder() and np.any(area.get_xy()[:, 1] == 0)
     (nome,) = eixo.texts
+    assert isinstance(nome, Annotation)
     assert nome.get_text() == "V_A" and nome.xy[0] <= eixo.get_xlim()[1]
     pagina, _, _ = _pagina(AparenciaDoTraco(desenho="degraus"))
     assert _linhas(pagina)[0].get_drawstyle() == "steps-post"
@@ -165,7 +174,7 @@ def test_o_espectro_herda_a_espessura_e_o_contorno(log):
     pagina = dd.desenhar(figura, {"e": _vista("e", TENSAO, tipo="espectro", frequencia_log=log)}, dados, dpi=150)
     contorno, linha = pagina.mpl.axes[0].lines
     assert linha.get_linestyle() == "--" and contorno.get_linewidth() > linha.get_linewidth()
-    assert len(linha.get_xdata()) == len(contorno.get_xdata()) > 100
+    assert np.size(linha.get_xdata()) == np.size(contorno.get_xdata()) > 100
 
 
 APARENCIAS = {

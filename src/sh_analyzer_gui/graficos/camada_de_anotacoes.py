@@ -298,6 +298,18 @@ def geometria(a: Anotacao, t: QTransform, para_eixo: Callable, tela: QRectF, tex
     return _girada(a, g) if a.tipo in GIRAM else g
 
 
+def _com_a_ponta_em(a: Anotacao, alca: str, x: float, y: float) -> Anotacao | None:
+    """A anotação com a ponta, a borda da região ou o nível da ``alca`` em ``(x, y)``, nos dados."""
+    if alca in ("p0", "nivel"):
+        return a.com(x0=x, y0=y)
+    if alca == "p1":
+        return a.com(x1=x, y0=y) if a.tipo in COTAS else a.com(x1=x, y1=y)
+    outra = a.x1 if alca == "x0" else a.x0
+    if outra is None or x == outra:
+        return None
+    return a.com(x0=min(x, outra), x1=max(x, outra))
+
+
 def _sem_giro(a: Anotacao, t: QTransform, para_eixo: Callable, tela: QRectF, texto: str) -> Geometria:
     """A anotação ``a`` em pixels: ``t`` leva as coordenadas do eixo à tela, ``para_eixo`` leva o x dos dados ao eixo
     (vetorial), ``tela`` é o retângulo da caixa na tela e ``texto`` o que a anotação escreve (o da cota e o do nível
@@ -1191,21 +1203,10 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
             agora = self._onde_vai_a_alca(a, alca, agora, modificadores)
         x, y = self._dados(agora)
         try:
-            if alca == "p0":
-                return a.com(x0=x, y0=y)
-            if alca == "p1":
-                if a.tipo in COTAS:
-                    return a.com(x1=x, y0=y)
-                return a.com(x1=x, y1=y)
-            if alca in ("x0", "x1"):
-                outra = a.x1 if alca == "x0" else a.x0
-                if outra is None or x == outra:
-                    return None
-                return a.com(x0=min(x, outra), x1=max(x, outra))
-            if alca == "nivel":
-                return a.com(x0=x, y0=y)
             if alca == "fonte":
                 return self._fonte_pela_alca(a, agora)
+            if alca in ("p0", "p1", "x0", "x1", "nivel"):
+                return _com_a_ponta_em(a, alca, x, y)
             if a.giro:
                 return self._esticar_a_girada(a, alca, agora, modificadores)
             return self._esticar(a, alca, x, y, modificadores)
