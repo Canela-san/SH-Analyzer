@@ -44,7 +44,9 @@ def test_mover_um_objeto_refaz_so_a_camada_dele(tmp_path):
     figura = _dois_paineis(tmp_path)
     viva = _viva(figura)
     antes = dict(viva.camadas)
-    movido = figura.item("cartao").movido(5.0, 10.0)
+    cartao = figura.item("cartao")
+    assert isinstance(cartao, Objeto)
+    movido = cartao.movido(5.0, 10.0)
     nova = figura.com(objetos=tuple(movido if o.id == "cartao" else o for o in figura.objetos))
     assert viva.atualizar(nova) == {"cartao"}
     assert all(viva.camadas[i] is antes[i] for i in antes if i != "cartao")

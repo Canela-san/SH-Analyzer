@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 import sys
 from pathlib import Path
+from typing import Any
 
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -44,7 +45,8 @@ def inclinar(fonte: TTFont) -> None:
         letra.recalcBounds(tabela)
         avanco, _ = fonte["hmtx"][nome]
         fonte["hmtx"][nome] = (avanco, getattr(letra, "xMin", 0) or 0)
-    fonte["post"].italicAngle = -INCLINACAO
+    inclinacao: Any = fonte["post"]
+    inclinacao.italicAngle = -INCLINACAO
 
 
 def _sem_compostas(glifos, nome: str, caneta) -> None:
@@ -64,7 +66,8 @@ def nomear(fonte: TTFont, negrito: bool, italico: bool) -> None:
     for codigo, texto in novos.items():
         nomes.removeNames(nameID=codigo)
         nomes.setName(texto, codigo, 3, 1, 0x409)
-    os2, cabeca = fonte["OS/2"], fonte["head"]
+    os2: Any = fonte["OS/2"]
+    cabeca: Any = fonte["head"]
     os2.usWeightClass = 700 if negrito else 400
     os2.fsSelection = (os2.fsSelection & ~0b1100001) | (0b100000 if negrito else 0) | (0b1 if italico else 0)
     cabeca.macStyle = (1 if negrito else 0) | (2 if italico else 0)
@@ -72,7 +75,7 @@ def nomear(fonte: TTFont, negrito: bool, italico: bool) -> None:
 
 def gerar(saida: str, peso: int, italico: bool) -> Path:
     fonte = instantiateVariableFont(TTFont(PASTA / ORIGEM, recalcTimestamp=False), {"wght": peso, "opsz": 14})
-    opcoes = Options()
+    opcoes: Any = Options()
     opcoes.layout_features = ["kern", "mark", "mkmk", "ccmp", "locl"]
     opcoes.name_IDs = ["*"]
     opcoes.notdef_outline = True

@@ -145,7 +145,7 @@ def _refazer_os_paineis(
     if pagina.rc.get("text.usetex"):
         _para_o_latex([t for ax in novos for t in ax.findobj()])
     renderizador = cast("FigureCanvasAgg", mpl.canvas).get_renderer()
-    with renderizador._draw_disabled():  # os textos e os títulos acham o lugar deles, sem pintar nada
+    with renderizador._draw_disabled():  # pyright: ignore[reportAttributeAccessIssue]  # os textos e os títulos acham o lugar deles, sem pintar nada
         for ax in novos:
             ax.draw(renderizador)
     girar_as_formas(mpl)

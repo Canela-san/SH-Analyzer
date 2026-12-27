@@ -7,7 +7,7 @@ Quem muda a figura é o ``EditorDeItens``: cada campo é um passo de desfazer, e
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -434,7 +434,8 @@ class PropriedadesDoObjeto(QWidget):
             texto = (
                 self.tr("Girar") if nome == "giro" else self.tr("Mover") if nome in "xy" else self.tr("Mudar o tamanho")
             )
-            self.itens.quadro(texto, True, **{nome: valor})
+            campos: dict[str, Any] = {nome: valor}
+            self.itens.quadro(texto, True, **campos)
 
     def _editar(self) -> None:
         if self.itens is not None and self.escolhidos:

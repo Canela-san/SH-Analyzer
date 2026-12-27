@@ -12,6 +12,13 @@ from sh_analyzer_gui.dados.objetos_da_pagina import Objeto, Trecho, novo
 Q = ar.Quadro
 
 
+def _obj(f: Figura | None, id_: str) -> Objeto:
+    """O objeto ``id_`` da figura (e não um painel)."""
+    objeto = f.item(id_) if f is not None else None
+    assert isinstance(objeto, Objeto)
+    return objeto
+
+
 def _figura(*objetos, **campos) -> Figura:
     campos = {"altura_mm": 100.0, "livre": True, **campos}
     return Figura("f", "F", "ieee_1", objetos=objetos, **campos)
@@ -27,7 +34,7 @@ def _ids():
 
 
 def _x(f, id_):
-    return f.item(id_).x
+    return _obj(f, id_).x
 
 
 # ------------------------------------------------------------------ as alças
@@ -83,9 +90,9 @@ def test_mover_leva_os_paineis_e_os_objetos_juntos():
     b = novo("balao", "b", 50.0, 50.0, alvo=(20.0, 20.0))
     f = ar.mover(_figura(b, paineis=(p,)), {"p", "b"}, 8.8, 10.0)
     assert caixa_do_painel(f, f.paineis[0]) == pytest.approx((0.2, 0.2, 0.4, 0.4))
-    assert (f.item("b").x, f.item("b").alvo) == (58.8, (28.8, 30.0))  # o alvo está no painel que andou
+    assert (_obj(f, "b").x, _obj(f, "b").alvo) == (58.8, (28.8, 30.0))  # o alvo está no painel que andou
     so_o_balao = ar.mover(_figura(b, paineis=(p,)), {"b"}, 8.8, 10.0)
-    assert so_o_balao.item("b").alvo == (20.0, 20.0)
+    assert _obj(so_o_balao, "b").alvo == (20.0, 20.0)
 
 
 def test_os_travados_nao_andam():
@@ -97,15 +104,15 @@ def test_os_travados_nao_andam():
 def test_girar_varios_em_volta_do_meio():
     f = _figura(_ret("a", 0.0, 0.0), _ret("b", 20.0, 0.0))
     g = ar.girar(f, {"a", "b"}, 90.0, (15.0, 5.0), ar.quadros(f))
-    assert (g.item("a").x, g.item("a").y, g.item("a").giro) == pytest.approx((10.0, 10.0, 90.0))
-    assert (g.item("b").x, g.item("b").y, g.item("b").giro) == pytest.approx((10.0, -10.0, 90.0))
+    assert (_obj(g, "a").x, _obj(g, "a").y, _obj(g, "a").giro) == pytest.approx((10.0, 10.0, 90.0))
+    assert (_obj(g, "b").x, _obj(g, "b").y, _obj(g, "b").giro) == pytest.approx((10.0, -10.0, 90.0))
 
 
 def test_apagar_e_duplicar():
     f = _figura(_ret("a", 0, 0, grupo="g"), _ret("b", 20, 0, grupo="g"), ordem=("b", "a"))
     g, ids = ar.duplicar(f, {"a", "b"}, _ids(), 5.0, 5.0)
-    assert len(g.objetos) == 4 and [g.item(i).x for i in ids] == [5.0, 25.0]
-    grupos = {g.item(i).grupo for i in ids}
+    assert len(g.objetos) == 4 and [_obj(g, i).x for i in ids] == [5.0, 25.0]
+    grupos = {_obj(g, i).grupo for i in ids}
     assert len(grupos) == 1 and "g" not in grupos  # um grupo novo
     assert g.em_camadas()[:2] == ("b", "a") and set(g.em_camadas()[2:]) == set(ids)
     assert ar.apagar(g, set(ids)) == f
@@ -116,9 +123,11 @@ def test_apagar_e_duplicar():
 def test_copiar_e_colar_em_outra_figura():
     f = _figura(_ret("a", 1, 2, nome="Um", grupo="g"), novo("texto", "t", 3, 4, grupo="g"))
     texto = ar.copiar(f, {"a", "t"})
-    destino, ids = ar.colar(_figura(), texto, _ids(), 5.0)
-    assert [o.tipo for o in destino.objetos] == ["retangulo", "texto"] and destino.item(ids[0]).x == 6.0
-    assert destino.item(ids[0]).nome == "Um" and destino.item(ids[0]).grupo == destino.item(ids[1]).grupo != "g"
+    colado = ar.colar(_figura(), texto, _ids(), 5.0)
+    assert colado is not None
+    destino, ids = colado
+    assert [o.tipo for o in destino.objetos] == ["retangulo", "texto"] and _obj(destino, ids[0]).x == 6.0
+    assert _obj(destino, ids[0]).nome == "Um" and _obj(destino, ids[0]).grupo == _obj(destino, ids[1]).grupo != "g"
     for estranho in ("", "um texto qualquer", '{"formato": "outro"}'):
         assert ar.colar(destino, estranho, _ids(), 5.0) is None
 
@@ -133,7 +142,7 @@ def test_alinhar_entre_si_e_na_pagina():
     assert [_x(ar.alinhar(f, {"a", "b", "c"}, "direita", q), i) for i in "abc"] == [60.0, 50.0, 60.0]
     assert [_x(ar.alinhar(f, {"a", "b"}, "centro", q), i) for i in "abc"] == [22.5, 17.5, 60.0]
     assert _x(ar.alinhar(f, {"a"}, "centro", q), "a") == 39.0  # um só: na página de 88 mm
-    assert ar.alinhar(f, {"a", "b"}, "baixo", q, na_pagina=True).item("b").y == 90.0
+    assert _obj(ar.alinhar(f, {"a", "b"}, "baixo", q, na_pagina=True), "b").y == 90.0
 
 
 def test_um_grupo_se_alinha_como_um_item_so():
@@ -152,9 +161,9 @@ def test_distribuir_iguala_os_vaos():
 def test_igualar_os_tamanhos_pelo_primeiro_escolhido():
     f = _figura(_ret("a", 0, 0, 10, 5), _ret("b", 12, 0, 20, 30))
     g = ar.igualar(f, ["b", "a"], "largura", ar.quadros(f))
-    assert (g.item("a").largura, g.item("a").altura) == (20.0, 5.0)
+    assert (_obj(g, "a").largura, _obj(g, "a").altura) == (20.0, 5.0)
     g = ar.igualar(f, ["b", "a"], "ambos", ar.quadros(f))
-    assert (g.item("a").largura, g.item("a").altura) == (20.0, 30.0)
+    assert (_obj(g, "a").largura, _obj(g, "a").altura) == (20.0, 30.0)
 
 
 # ------------------------------------------------------------------ a ordem, os grupos e as travas
@@ -176,7 +185,7 @@ def test_agrupar_travar_e_esconder():
     assert ar.com_o_grupo(g, {"a"}) == {"a", "c"} and ar.com_o_grupo(g, {"b"}) == {"b"}
     assert ar.desagrupar(g, {"a", "c"}) == f
     t = ar.marcar(g, {"b"}, travado=True, oculto=True, nome="Fundo")
-    assert t.item("b").travado and t.item("b").oculto and t.item("b").nome == "Fundo"
+    assert _obj(t, "b").travado and _obj(t, "b").oculto and _obj(t, "b").nome == "Fundo"
 
 
 # ------------------------------------------------------------------ as guias
@@ -225,7 +234,7 @@ def test_a_caixa_de_um_texto_acompanha_a_letra_antes_do_desenho():
 
 def test_escalar_varios_deixa_o_canto_parado():
     f = _figura(_ret("a", 10, 10), _ret("b", 30, 10, 10, 20), novo("texto", "t", 10, 20, tamanho_pt=8.0))
-    q = ar.quadros(f, {"t": (f.item("t"), (10.0, 20.0, 12.0, 4.0))})
+    q = ar.quadros(f, {"t": (_obj(f, "t"), (10.0, 20.0, 12.0, 4.0))})
     g = ar.escalar(f, {"a", "b", "t"}, 2.0, (10.0, 10.0), q)
-    assert (g.item("a").x, g.item("a").largura) == (10.0, 20.0) and g.item("t").tamanho_pt == 16.0
-    assert (g.item("b").x, g.item("b").altura) == (50.0, 40.0)
+    assert (_obj(g, "a").x, _obj(g, "a").largura) == (10.0, 20.0) and _obj(g, "t").tamanho_pt == 16.0
+    assert (_obj(g, "b").x, _obj(g, "b").altura) == (50.0, 40.0)

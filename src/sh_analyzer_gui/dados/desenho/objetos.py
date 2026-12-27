@@ -171,7 +171,6 @@ def sem_transparencia(pagina, figura: Figura):
     dentro, enquanto se grava. A página volta como era."""
     from matplotlib.colors import to_rgb
     from matplotlib.image import AxesImage
-    from matplotlib.path import Path
     from matplotlib.text import Text
 
     papel = np.asarray(to_rgb(figura.fundo or "white"))
@@ -192,19 +191,7 @@ def sem_transparencia(pagina, figura: Figura):
             if a in sombra:
                 continue
             if isinstance(a, AxesImage):
-                if not a.get_clip_on():  # os cantos em volta de uma imagem girada também são transparência
-                    x0, x1, y0, y1 = a.get_extent()
-                    a.set_clip_on(True)
-                    a.set_clip_path(Path([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]), a.get_transform())
-                    voltar.append(partial(_sem_recorte, a))
-                dados, alfa = np.asarray(a.get_array()), a.get_alpha() or 1.0
-                if dados.ndim == 3 and (dados.shape[2] == 4 or alfa < 1):
-                    escala = 255.0 if dados.dtype == np.uint8 else 1.0
-                    cores = dados[..., :3] / escala
-                    a_ = (dados[..., 3:] / escala if dados.shape[2] == 4 else 1.0) * alfa
-                    voltar.append(partial(a.set_data, dados))
-                    a.set_data(cores * a_ + papel * (1 - a_))
-                    _trocar(a, voltar, alpha=1.0)
+                _misturar_a_imagem(a, papel, voltar)
             elif isinstance(a, Text):
                 if (alfa := a.get_alpha()) is not None and alfa < 1:
                     _trocar(a, voltar, color=misturar((*to_rgb(a.get_color()), alfa)), alpha=1.0)
@@ -215,6 +202,25 @@ def sem_transparencia(pagina, figura: Figura):
     finally:
         for desfazer in reversed(voltar):
             desfazer()
+
+
+def _misturar_a_imagem(a, papel: np.ndarray, voltar: list) -> None:
+    """A imagem com a transparência dela já misturada à cor da página."""
+    from matplotlib.path import Path
+
+    if not a.get_clip_on():  # os cantos em volta de uma imagem girada também são transparência
+        x0, x1, y0, y1 = a.get_extent()
+        a.set_clip_on(True)
+        a.set_clip_path(Path([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]), a.get_transform())
+        voltar.append(partial(_sem_recorte, a))
+    dados, alfa = np.asarray(a.get_array()), a.get_alpha() or 1.0
+    if dados.ndim == 3 and (dados.shape[2] == 4 or alfa < 1):
+        escala = 255.0 if dados.dtype == np.uint8 else 1.0
+        cores = dados[..., :3] / escala
+        a_ = (dados[..., 3:] / escala if dados.shape[2] == 4 else 1.0) * alfa
+        voltar.append(partial(a.set_data, dados))
+        a.set_data(cores * a_ + papel * (1 - a_))
+        _trocar(a, voltar, alpha=1.0)
 
 
 def _sem_recorte(artista) -> None:

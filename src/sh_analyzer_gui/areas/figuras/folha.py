@@ -666,6 +666,10 @@ class Folha(QWidget):
                 self.elemento = None
                 self.elementoEscolhido.emit(None)
             return
+        self._apertar_no_painel(ponto, mods, e)
+
+    def _apertar_no_painel(self, ponto: QPointF, mods, e: Elemento | None) -> None:
+        """O gesto que não é da mão: levar um painel da grade (Shift), a lupa (Ctrl) ou arrastar o elemento ``e``."""
         id_ = self.painel_em(ponto.x(), ponto.y())
         if id_ is not None and mods & Qt.KeyboardModifier.ShiftModifier and not self.prancheta:
             caixa = self.caixa(id_)
@@ -734,32 +738,35 @@ class Folha(QWidget):
                 )
                 self.update()
             return
-        a = self._arrasto
-        if a is not None and evento.buttons() & Qt.MouseButton.LeftButton:
-            d = ponto - a.origem
-            if not a.andou and d.manhattanLength() < ARRASTO_MINIMO:
-                return
-            e = a.elemento
-            if e.tipo == "eixo" and e.eixo is not None:
-                if not (e.eixo.arrasta_x or e.eixo.arrasta_y):
-                    return
-                no_x, no_y = (
-                    a.clicado.tipo != "numeros_y",
-                    a.clicado.tipo != "numeros_x",
-                )  # nos números, só o eixo deles
-                d = QPointF(d.x() if e.eixo.arrasta_x and no_x else 0.0, d.y() if e.eixo.arrasta_y and no_y else 0.0)
-            elif e.tipo in ("divisao_linha", "fundo"):
-                d = QPointF(0.0, d.y())
-            elif e.tipo == "divisao_coluna":
-                d = QPointF(d.x(), 0.0)
-            a.guias = ([], [])
-            if e.tipo in MOVEIS and a.modo == "mover" and not mods & Qt.KeyboardModifier.AltModifier:
-                d, a.guias = self.grudar(e, d)
-            a.andou, a.delta = True, d
-            self.update()
+        if self._arrasto is not None and evento.buttons() & Qt.MouseButton.LeftButton:
+            self._levar_o_elemento(self._arrasto, ponto, mods)
             return
         self._passou(ponto)
         super().mouseMoveEvent(evento)
+
+    def _levar_o_elemento(self, a: _Arrasto, ponto: QPointF, mods) -> None:
+        """Quanto o elemento arrastado andou, nas direções em que ele anda e com as guias."""
+        d = ponto - a.origem
+        if not a.andou and d.manhattanLength() < ARRASTO_MINIMO:
+            return
+        e = a.elemento
+        if e.tipo == "eixo" and e.eixo is not None:
+            if not (e.eixo.arrasta_x or e.eixo.arrasta_y):
+                return
+            no_x, no_y = (
+                a.clicado.tipo != "numeros_y",
+                a.clicado.tipo != "numeros_x",
+            )  # nos números, só o eixo deles
+            d = QPointF(d.x() if e.eixo.arrasta_x and no_x else 0.0, d.y() if e.eixo.arrasta_y and no_y else 0.0)
+        elif e.tipo in ("divisao_linha", "fundo"):
+            d = QPointF(0.0, d.y())
+        elif e.tipo == "divisao_coluna":
+            d = QPointF(d.x(), 0.0)
+        a.guias = ([], [])
+        if e.tipo in MOVEIS and a.modo == "mover" and not mods & Qt.KeyboardModifier.AltModifier:
+            d, a.guias = self.grudar(e, d)
+        a.andou, a.delta = True, d
+        self.update()
 
     def _passou(self, ponto: QPointF) -> None:
         """O mouse sem botão: o que está embaixo dele e o cursor."""
@@ -1026,17 +1033,22 @@ class Folha(QWidget):
             self.escolher_elemento(agora)
         return True
 
+    def _desistir(self) -> bool:
+        """O Esc: larga o gesto, sai dos dados ou solta o elemento, um de cada vez."""
+        if self.mao.desistir():
+            return True
+        if self.modo_dos_dados:
+            self.entrar_nos_dados("")
+        elif self.elemento is not None:
+            self.escolher_elemento(None)
+        else:
+            return False
+        return True
+
     def keyPressEvent(self, evento) -> None:
         e, tecla = self.elemento, evento.key()
-        if tecla == Qt.Key.Key_Escape:
-            if self.mao.desistir():
-                return
-            if self.modo_dos_dados:
-                self.entrar_nos_dados("")
-                return
-            if e is not None:
-                self.escolher_elemento(None)
-                return
+        if tecla == Qt.Key.Key_Escape and self._desistir():
+            return
         if tecla in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_F2):
             if self.mao.fechar_os_pontos():
                 return

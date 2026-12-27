@@ -367,7 +367,8 @@ class PaginaDaFigura(QWidget):
             self.folha.parar_de_esperar()
         pai(self.zoom).setVisible(not vazio)
         for k in range(self.lugar_das_ferramentas.count()):
-            if (barra := self.lugar_das_ferramentas.itemAt(k).widget()) is not None:
+            lugar = self.lugar_das_ferramentas.itemAt(k)
+            if lugar is not None and (barra := lugar.widget()) is not None:
                 barra.setVisible(not vazio)
         self.com_graficos = com_graficos
         if com_graficos:

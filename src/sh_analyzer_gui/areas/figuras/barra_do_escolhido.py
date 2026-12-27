@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QIcon
@@ -343,7 +343,7 @@ class BarraDoEscolhido(QFrame):
 
     # ------------------------------------------------------------------ mudar
 
-    def _no_painel(self, texto: str, juntar: bool = False, **campos) -> None:
+    def _no_painel(self, texto: str, juntar: bool = False, **campos: Any) -> None:
         with suppress(fig.FiguraInvalida, ValueError):  # o campo volta ao que era
             nova = fig.trocar_painel(self._figura, replace(self._painel, **campos))
             self.area.propriedades.mudar.emit(nova, texto, juntar)
@@ -357,7 +357,7 @@ class BarraDoEscolhido(QFrame):
             if nova != self._figura:
                 self.area.propriedades.mudar.emit(nova, texto, juntar)
 
-    def _no_objeto(self, texto: str, juntar: bool = False, **campos) -> None:
+    def _no_objeto(self, texto: str, juntar: bool = False, **campos: Any) -> None:
         self.itens.campos(texto, juntar, **campos)
 
     # ------------------------------------------------------------------ nos painéis
@@ -444,6 +444,7 @@ class BarraDoEscolhido(QFrame):
                 lambda: self.alvo is not None and self.alvo.elemento is not None and self._em_log(eixo),
                 lambda v: self._no_painel(
                     self.tr("Mudar a escala do {}").format(eixo),
+                    False,
                     **{f"escala_{eixo}": "log" if v else "linear" if eixo == "x" else ""},
                 ),
             )
@@ -478,7 +479,7 @@ class BarraDoEscolhido(QFrame):
             except ValueError:
                 maximo.marcar_invalido(self.tr("O fim tem de ser maior que o começo"))
                 return
-            self._no_painel(self.tr("Mudar os limites do {}").format(eixo), **{f"limites_{eixo}": limites})
+            self._no_painel(self.tr("Mudar os limites do {}").format(eixo), False, **{f"limites_{eixo}": limites})
 
         def encher() -> None:
             limites, de_fabrica = getattr(self._painel, f"limites_{eixo}"), automatico()
@@ -507,7 +508,7 @@ class BarraDoEscolhido(QFrame):
                 getattr(self._painel, f"nome_{eixo}"),
                 getattr(eixos(), f"nome_{eixo}") if eixos() is not None else "",
             ),
-            lambda v: self._no_painel(self.tr("Mudar o nome do eixo {}").format(eixo), **{f"nome_{eixo}": v}),
+            lambda v: self._no_painel(self.tr("Mudar o nome do eixo {}").format(eixo), False, **{f"nome_{eixo}": v}),
         )
         unidade = getattr(eixos(), f"unidade_{eixo}") if eixos() is not None else ""
         self._menu(
@@ -515,7 +516,9 @@ class BarraDoEscolhido(QFrame):
             self.tr("A unidade dos números"),
             prefixos_da_unidade(unidade),
             lambda: getattr(self._painel, f"prefixo_{eixo}"),
-            lambda v: self._no_painel(self.tr("Mudar o prefixo do eixo {}").format(eixo), **{f"prefixo_{eixo}": v}),
+            lambda v: self._no_painel(
+                self.tr("Mudar o prefixo do eixo {}").format(eixo), False, **{f"prefixo_{eixo}": v}
+            ),
         )
 
     def _montar_a_grade(self) -> None:
@@ -746,7 +749,7 @@ class BarraDoEscolhido(QFrame):
                 dica,
                 PONTAS,
                 lambda c=campo: getattr(self._objeto, c),
-                lambda v, c=campo: self._no_objeto(self.tr("Mudar a ponta"), **{c: v}),
+                lambda v, c=campo: self._no_objeto(self.tr("Mudar a ponta"), False, **{c: v}),
             )
 
     def _montar_imagem(self) -> None:

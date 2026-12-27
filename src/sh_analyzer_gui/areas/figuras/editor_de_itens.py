@@ -467,6 +467,14 @@ class EditorDeItens(QObject):
         menu.popup(onde)
         return menu
 
+    def _o_menu_de_varios(self, por: Callable[..., QAction], alinhar: QMenu) -> None:
+        alinhar.addSeparator()
+        for eixo, texto in DISTRIBUIR.items():
+            por(eixo, self.tr(texto), lambda e=eixo: self.distribuir(e), "", alinhar, len(self.selecao) > 2)
+        for o_que, texto in IGUALAR.items():
+            por(o_que, self.tr(texto), lambda q=o_que: self.igualar(q), "", alinhar)
+        por("agrupar", self.tr("Agrupar"), self.agrupar)
+
     def menu(self) -> QMenu:
         menu = QMenu(self.area)
         menu.setObjectName("menu_dos_itens")
@@ -498,12 +506,7 @@ class EditorDeItens(QObject):
         for como, texto in ALINHAR.items():
             por(como, self.tr(texto), lambda c=como: self.alinhar(c), "", alinhar)
         if varios:
-            alinhar.addSeparator()
-            for eixo, texto in DISTRIBUIR.items():
-                por(eixo, self.tr(texto), lambda e=eixo: self.distribuir(e), "", alinhar, len(self.selecao) > 2)
-            for o_que, texto in IGUALAR.items():
-                por(o_que, self.tr(texto), lambda q=o_que: self.igualar(q), "", alinhar)
-            por("agrupar", self.tr("Agrupar"), self.agrupar)
+            self._o_menu_de_varios(por, alinhar)
         if any(i is not None and i.grupo for i in (map(self.figura.item, self.selecao) if self.figura else ())):
             por("desagrupar", self.tr("Desagrupar"), self.desagrupar)
         menu.addSeparator()

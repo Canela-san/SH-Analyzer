@@ -195,8 +195,8 @@ class LugarETamanho(QWidget):
         nomes = (
             ("x", "x", self.tr("Da borda da esquerda")),
             ("y", "y", self.tr("Da borda de cima")),
-            ("largura", self.tr("L"), self.tr("Largura")),
-            ("altura", self.tr("A"), self.tr("Altura")),
+            ("largura", "↔", self.tr("Largura")),
+            ("altura", "↕", self.tr("Altura")),
         )
         for k, (nome, letra, dica) in enumerate(nomes):
             campo = CampoDaPagina(dica, -5000.0 if nome in "xy" else 0.1, 10000.0 if nome in "xy" else 5000.0)

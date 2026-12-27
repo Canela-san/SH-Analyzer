@@ -147,7 +147,6 @@ class _DesenhoDaCamada(QStyledItemDelegate):
             lista.renomeou.emit(indice.data(PAPEL_ID), campo.text())
 
     def updateEditorGeometry(self, campo, opcao, _indice) -> None:
-        olho, _cadeado = self.zonas(opcao.rect)
         campo.setGeometry(opcao.rect.adjusted(28, 1, 0, -1).intersected(opcao.rect).adjusted(0, 0, -2 * BOTAO, 0))
 
 

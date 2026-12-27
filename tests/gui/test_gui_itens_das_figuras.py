@@ -20,6 +20,12 @@ SEM, SHIFT, CTRL = (
 )
 
 
+def _editor(area):  # noqa: F811
+    editor = area.itens.editor
+    assert editor is not None
+    return editor
+
+
 def _item(area, id_):  # noqa: F811
     return area.figura.item(id_)
 
@@ -136,11 +142,11 @@ def test_o_texto_se_edita_em_cima_dele(area, qtbot):  # noqa: F811
     qtbot.waitUntil(lambda: _parada(area), timeout=ESPERA_MS)
     # O Esc desiste; e apagar tudo tira o objeto.
     area.itens.editar_o_texto("c")
-    area.itens.editor.setPlainText("Outro")
+    _editor(area).setPlainText("Outro")
     qtbot.keyClick(area.itens.editor, Qt.Key.Key_Escape)
     assert _item(area, "c").texto == "Um texto2"
     area.itens.editar_o_texto("c")
-    area.itens.editor.setPlainText("  ")
+    _editor(area).setPlainText("  ")
     area.itens.fechar_o_editor()
     assert _item(area, "c") is None
 

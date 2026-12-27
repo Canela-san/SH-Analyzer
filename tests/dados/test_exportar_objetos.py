@@ -124,7 +124,8 @@ def test_o_verificador_olha_os_objetos(tmp_path):
     letra = next(a for a in avisos if a.tipo == "letra" and "4 pt" in a.texto)
     assert letra.objeto == "mini"
     corrigida = verificador.corrigir(figura, letra)
-    assert corrigida is not None and corrigida.item("mini").tamanho_pt == 8.0
+    mini = corrigida.item("mini") if corrigida is not None else None
+    assert isinstance(mini, Objeto) and mini.tamanho_pt == 8.0
     assert [a.objeto for a in avisos if a.tipo == "pagina"] == ["fora"]
     assert any(a.tipo == "raster" and a.objeto == "foto" for a in avisos)  # 56 pixels em 16 mm
 

@@ -388,7 +388,7 @@ def de_dict(dados, onde: str) -> Objeto:
         raise FiguraInvalida(f"{onde} tem campos desconhecidos: {', '.join(desconhecidos)}")
     if "id" not in dados or "tipo" not in dados:
         raise FiguraInvalida(f"{onde} não diz o id ou o tipo")
-    campos = {n: _tupla(v) for n, v in dados.items() if n != "trechos"}
+    campos: dict[str, Any] = {n: _tupla(v) for n, v in dados.items() if n != "trechos"}
     trechos = dados.get("trechos", [])
     if not isinstance(trechos, list) or not all(isinstance(t, dict) and "texto" in t for t in trechos):
         raise FiguraInvalida(f"o texto de {onde} é inválido")

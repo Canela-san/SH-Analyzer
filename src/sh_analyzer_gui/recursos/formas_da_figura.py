@@ -184,7 +184,7 @@ def _texto(figura, forma, papel):
         color=forma["cor"],
         alpha=forma.get("opacidade", 1.0),
     )
-    texto._sh_indice = bool(forma.get("sobe"))
+    texto._sh_indice = bool(forma.get("sobe"))  # pyright: ignore[reportAttributeAccessIssue]
     figura.add_artist(texto)
     return [texto]
 

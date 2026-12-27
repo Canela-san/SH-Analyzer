@@ -344,7 +344,9 @@ class AreaDeFiguras(QWidget):
         # Sem figura, o estado vazio no lugar da lista, só com a altura dele (VIS-04: sem a metade vazia).
         self.sem_figuras = EstadoVazio(
             self.tr("Nenhuma figura"),
-            self.tr("O + cria uma com a vista aberta na Análise; a aba Modelos, a partir de uma página pronta."),
+            self.tr(
+                "O + cria uma, com três ciclos e o espectro da vista aberta na Análise; a aba Modelos, a partir de uma página pronta."
+            ),
             icone_nome="pagina",
             compacto=True,
         )
@@ -2078,8 +2080,9 @@ class AreaDeFiguras(QWidget):
             return
         self._desenhando = None
         if tarefa.estado == "concluida":
-            self._desenhista, avisos = tarefa.resultado
-            if self._desenhista.viva.figura == self.figura:
+            desenhista, avisos = tarefa.resultado
+            self._desenhista = desenhista
+            if desenhista.viva.figura == self.figura:
                 self._mostrar_a_conferencia(avisos)
         if self._de_novo:
             self._de_novo = False

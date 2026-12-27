@@ -197,4 +197,4 @@ def test_a_curva_preenchida_no_painel():
     # Só a v1.5 conhece o campo: o projeto sai na versão nova, e volta igual.
     assert usa_o_estudio(f) and not usa_o_estudio(sem)
     with pytest.raises(FiguraInvalida):
-        EstiloDoTraco(preencher="sim")
+        EstiloDoTraco(preencher="sim")  # pyright: ignore[reportArgumentType]

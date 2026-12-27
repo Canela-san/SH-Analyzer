@@ -235,20 +235,24 @@ class Mao:
         self.gesto = Gesto(tipo, ponto, base, self.quadros(base), ids, base, ate=ponto, **campos)
         return self.gesto
 
+    def _apertar_com_a_ferramenta(self, ponto: QPointF, mods) -> bool:
+        """Começa a forma da ferramenta escolhida, ou põe mais um ponto na que se faz ponto a ponto."""
+        if self.gesto is not None and self.gesto.tipo == "pontos":
+            self.gesto.pontos.append(self._ponto_novo(ponto, mods))
+        elif self.ferramenta is None:
+            return False
+        elif self.ferramenta.por_pontos:
+            self._comecar("pontos", ponto, []).pontos.append(self._ponto_novo(ponto, mods))
+        else:
+            self._comecar("criar", ponto, [])
+        return True
+
     def apertar(self, ponto: QPointF, mods, elemento=None) -> bool:
         """O botão desceu. ``elemento``: o que da página há ali (a legenda, um nome de eixo); ``False``: o gesto é dele."""
         figura = self.folha.figura
         if figura is None:
             return False
-        if self.gesto is not None and self.gesto.tipo == "pontos":
-            self.gesto.pontos.append(self._ponto_novo(ponto, mods))
-            return True
-        if self.ferramenta is not None:
-            if self.ferramenta.por_pontos:
-                g = self._comecar("pontos", ponto, [])
-                g.pontos.append(self._ponto_novo(ponto, mods))
-            else:
-                self._comecar("criar", ponto, [])
+        if self._apertar_com_a_ferramenta(ponto, mods):
             return True
         if (alca := self.alca_em(ponto)) is not None:
             tipo = {"giro": "girar", "ponto": "ponto", "alvo": "alvo"}.get(alca.tipo, "alca")

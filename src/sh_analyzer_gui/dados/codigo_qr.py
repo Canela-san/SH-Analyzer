@@ -593,15 +593,15 @@ def contornos(m: np.ndarray) -> list[list[tuple[int, int]]]:
     cheia = np.pad(m.astype(np.int8), 1)
     segue: dict[tuple[int, int], list[tuple[int, int]]] = {}
 
-    def por(ys, xs, de, para) -> None:
-        for y, x in zip(ys.tolist(), xs.tolist(), strict=True):
+    def por(onde: np.ndarray, de: tuple[int, int], para: tuple[int, int]) -> None:
+        for y, x in np.argwhere(onde).tolist():
             segue.setdefault((x + de[0], y + de[1]), []).append((x + para[0], y + para[1]))
 
     dentro = cheia[1:-1, 1:-1] == 1
-    por(*np.nonzero(dentro & (cheia[:-2, 1:-1] == 0)), (0, 0), (1, 0))  # em cima, para a direita
-    por(*np.nonzero(dentro & (cheia[1:-1, 2:] == 0)), (1, 0), (1, 1))  # à direita, para baixo
-    por(*np.nonzero(dentro & (cheia[2:, 1:-1] == 0)), (1, 1), (0, 1))  # embaixo, para a esquerda
-    por(*np.nonzero(dentro & (cheia[1:-1, :-2] == 0)), (0, 1), (0, 0))  # à esquerda, para cima
+    por(dentro & (cheia[:-2, 1:-1] == 0), (0, 0), (1, 0))  # em cima, para a direita
+    por(dentro & (cheia[1:-1, 2:] == 0), (1, 0), (1, 1))  # à direita, para baixo
+    por(dentro & (cheia[2:, 1:-1] == 0), (1, 1), (0, 1))  # embaixo, para a esquerda
+    por(dentro & (cheia[1:-1, :-2] == 0), (0, 1), (0, 0))  # à esquerda, para cima
     saida = []
     while segue:
         inicio = next(iter(segue))

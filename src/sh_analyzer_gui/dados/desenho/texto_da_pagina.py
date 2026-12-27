@@ -8,6 +8,7 @@ no PNG de qualquer resolução. Um pedaço de matemática (entre ``$``) não se 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -209,7 +210,13 @@ class _Arrumador:
 
 
 def arrumar_o_texto(
-    o: Objeto, familia: str, tamanho_da_figura: float, limite_pt: float | None, *, latex: bool = False, seguro=str
+    o: Objeto,
+    familia: str,
+    tamanho_da_figura: float,
+    limite_pt: float | None,
+    *,
+    latex: bool = False,
+    seguro: Callable[[str], str] = str,
 ) -> Bloco:
     """O texto de ``o`` em linhas de até ``limite_pt`` (``None``: só quebra onde está escrito). ``seguro``: o que deixa um
     pedaço pronto para o Matplotlib."""

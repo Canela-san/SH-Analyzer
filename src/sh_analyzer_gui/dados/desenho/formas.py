@@ -321,10 +321,10 @@ def _amostra(e: EntradaDaLegenda, x: float, y: float, comprimento: float, o: Obj
         caminho = marca.get_path().transformed(marca.get_transform())
         lado = (2.5 + 2.5 * e.espessura) * MM_POR_PT
         pontos = [(x + comprimento / 2 + a * lado, y - b * lado) for a, b in np.asarray(caminho.vertices).tolist()]
-        codigos = caminho.codes
-        if codigos is None:
-            codigos = [MOVER] + [RETA] * (len(pontos) - 1)
-        t = Traco(girar_pontos(pontos, centro, o.giro), [int(c) for c in codigos])
+        codigos: list[int] = (
+            [MOVER] + [RETA] * (len(pontos) - 1) if caminho.codes is None else np.asarray(caminho.codes).tolist()
+        )
+        t = Traco(girar_pontos(pontos, centro, o.giro), codigos)
         cheio = marca.is_filled()
         saida.append(
             forma(t, cor=e.cor, espessura=0.5 if cheio else 1.0, fundo=e.cor if cheio else "", opacidade=o.opacidade)

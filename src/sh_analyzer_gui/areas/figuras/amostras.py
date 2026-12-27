@@ -99,60 +99,84 @@ def _balao(p: QPainter, area: QRectF, cor: QColor, forma: str) -> None:
     p.drawPath(dentro.united(bico))
 
 
+def _caixa_de_texto(p: QPainter, area: QRectF, cor: QColor) -> None:
+    p.setPen(QPen(cor, 1.4))
+    p.drawRoundedRect(area.adjusted(1, 2, -1, -2), 3, 3)
+    for k, parte in enumerate((0.72, 0.8, 0.5)):
+        y = area.top() + area.height() * (0.32 + 0.18 * k)
+        p.drawLine(QPointF(area.left() + 7, y), QPointF(area.left() + 7 + (area.width() - 14) * parte, y))
+
+
+def _texto_com_seta(p: QPainter, area: QRectF, cor: QColor) -> None:
+    _letras(p, area.adjusted(0, -area.height() * 0.42, -area.width() * 0.25, 0), cor, "Abc", 12, False)
+    p.setPen(QPen(cor, 1.5))
+    a, b = QPointF(area.center().x(), area.center().y()), area.bottomRight() - QPointF(3, 3)
+    p.drawLine(a, b)
+    p.drawLine(b, b - QPointF(8, 1))
+    p.drawLine(b, b - QPointF(3, 7))
+
+
+def _numero_de_chamada(p: QPainter, area: QRectF, cor: QColor) -> None:
+    disco = QRectF(0, 0, 24, 24)
+    disco.moveCenter(area.center())
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(cor)
+    p.drawEllipse(disco)
+    _letras(p, disco, QColor("#ffffff" if cor.lightnessF() < 0.55 else "#0b1526"), "1", 15, True)
+
+
+def _legenda(p: QPainter, area: QRectF, cor: QColor) -> None:
+    for k in (0, 1, 2):
+        y = area.top() + 7 + k * (area.height() - 14) / 2
+        p.setPen(QPen(cor, 2.2))
+        p.drawLine(QPointF(area.left() + 4, y), QPointF(area.left() + 15, y))
+        p.setPen(QPen(cor, 1.2))
+        p.drawLine(QPointF(area.left() + 20, y), QPointF(area.right() - (4 + 6 * k), y))
+
+
+def _codigo_qr(p: QPainter, area: QRectF, cor: QColor) -> None:
+    from ...dados.codigo_qr import matriz
+
+    modulos = matriz("SH")
+    n = len(modulos)
+    lado = area.height() / n
+    p.setPen(Qt.PenStyle.NoPen)
+    for i, linha in enumerate(modulos):
+        for j, cheio in enumerate(linha):
+            if cheio:
+                p.fillRect(QRectF(area.center().x() + (j - n / 2) * lado, area.top() + i * lado, lado, lado), cor)
+
+
+def _imagem(p: QPainter, area: QRectF, cor: QColor) -> None:
+    quadro = area.adjusted(2, 2, -2, -2)
+    p.setPen(QPen(cor, 1.5))
+    p.drawRoundedRect(quadro, 3, 3)
+    p.drawEllipse(QPointF(quadro.left() + 10, quadro.top() + 9), 3, 3)
+    morro = QPainterPath(QPointF(quadro.left() + 3, quadro.bottom() - 4))
+    for x, y in ((0.35, 0.5), (0.55, 0.75), (0.72, 0.42), (0.95, 0.85)):
+        morro.lineTo(quadro.left() + quadro.width() * x, quadro.top() + quadro.height() * y)
+    p.drawPath(morro)
+
+
+_DESENHOS = {
+    "caixa": _caixa_de_texto,
+    "texto_com_seta": _texto_com_seta,
+    "chamada": _numero_de_chamada,
+    "legenda": _legenda,
+    "qr": _codigo_qr,
+    "imagem": _imagem,
+}
+
+
 def _pintar(p: QPainter, f: FormaPronta, area: QRectF, cor: QColor) -> None:
     if f.id in _SO_LETRAS:
         _letras(p, area, cor, *_SO_LETRAS[f.id])
-    elif f.id == "caixa":
-        p.setPen(QPen(cor, 1.4))
-        p.drawRoundedRect(area.adjusted(1, 2, -1, -2), 3, 3)
-        for k, parte in enumerate((0.72, 0.8, 0.5)):
-            y = area.top() + area.height() * (0.32 + 0.18 * k)
-            p.drawLine(QPointF(area.left() + 7, y), QPointF(area.left() + 7 + (area.width() - 14) * parte, y))
+    elif f.id in _DESENHOS:
+        _DESENHOS[f.id](p, area, cor)
     elif f.id == "equacao":
         _letras(p, area, cor, "√x²", 18, False, "serif")
     elif f.tipo == "balao" and f.campos.get("forma") != "nenhuma":
         _balao(p, area, cor, f.campos.get("forma", ""))
-    elif f.id == "texto_com_seta":
-        _letras(p, area.adjusted(0, -area.height() * 0.42, -area.width() * 0.25, 0), cor, "Abc", 12, False)
-        p.setPen(QPen(cor, 1.5))
-        a, b = QPointF(area.center().x(), area.center().y()), area.bottomRight() - QPointF(3, 3)
-        p.drawLine(a, b)
-        p.drawLine(b, b - QPointF(8, 1))
-        p.drawLine(b, b - QPointF(3, 7))
-    elif f.id == "chamada":
-        disco = QRectF(0, 0, 24, 24)
-        disco.moveCenter(area.center())
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(cor)
-        p.drawEllipse(disco)
-        _letras(p, disco, QColor("#ffffff" if cor.lightnessF() < 0.55 else "#0b1526"), "1", 15, True)
-    elif f.id == "legenda":
-        for k in (0, 1, 2):
-            y = area.top() + 7 + k * (area.height() - 14) / 2
-            p.setPen(QPen(cor, 2.2))
-            p.drawLine(QPointF(area.left() + 4, y), QPointF(area.left() + 15, y))
-            p.setPen(QPen(cor, 1.2))
-            p.drawLine(QPointF(area.left() + 20, y), QPointF(area.right() - (4 + 6 * k), y))
-    elif f.id == "qr":
-        from ...dados.codigo_qr import matriz
-
-        modulos = matriz("SH")
-        n = len(modulos)
-        lado = area.height() / n
-        p.setPen(Qt.PenStyle.NoPen)
-        for i, linha in enumerate(modulos):
-            for j, cheio in enumerate(linha):
-                if cheio:
-                    p.fillRect(QRectF(area.center().x() + (j - n / 2) * lado, area.top() + i * lado, lado, lado), cor)
-    elif f.id == "imagem":
-        quadro = area.adjusted(2, 2, -2, -2)
-        p.setPen(QPen(cor, 1.5))
-        p.drawRoundedRect(quadro, 3, 3)
-        p.drawEllipse(QPointF(quadro.left() + 10, quadro.top() + 9), 3, 3)
-        morro = QPainterPath(QPointF(quadro.left() + 3, quadro.bottom() - 4))
-        for x, y in ((0.35, 0.5), (0.55, 0.75), (0.72, 0.42), (0.95, 0.85)):
-            morro.lineTo(quadro.left() + quadro.width() * x, quadro.top() + quadro.height() * y)
-        p.drawPath(morro)
     else:
         _das_formas(p, f, area.adjusted(2, 3, -2, -3), cor)
 
