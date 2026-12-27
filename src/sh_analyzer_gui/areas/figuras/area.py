@@ -61,14 +61,15 @@ from ...componentes.toast import Toast
 from ...configuracao import gravar, ler_texto
 from ...dados import figura as fig
 from ...dados import tipos_de_vista
-from ...dados.desenho_da_figura import colher, desenhar, pontos, vista_do_painel
+from ...dados.desenho.colhidos import mesmos_dados
+from ...dados.desenho_da_figura import colher, pontos, vista_do_painel
 from ...dados.exportar_figura import OpcoesDeExportacao, OpcoesInvalidas, em_bytes, nome_do_arquivo
 from ...dados.exportar_figura import exportar as exportar_figura
 from ...dados.figura import Figura, Painel
 from ...dados.pacote import empacotar as empacotar_figura
+from ...dados.pagina_viva import comparar
 from ...dados.perfis_de_exportacao import plano_da_exportacao
 from ...dados.proveniencia import da_figura
-from ...dados.retoque import retocar, so_retoque
 from ...dados.verificador import Aviso, corrigir, verificar
 from ...modelo.comandos import AdicionarFigura, MoverFigura, MudarAnotacoes, MudarFigura, RemoverFigura
 from ...modelo.objetos import Projeto, Vista, novo_id
@@ -80,6 +81,7 @@ from ...tema.tokens import CLARO, cor_do_traco
 from ..analise.arvore import PAPEL_ALCA, PAPEL_OBJETO, PAPEL_TIPO, DelegadoDaArvore
 from ..analise.barra_de_anotacao import amostra_de_cor
 from . import edicao_na_pagina as edicao
+from .camadas_na_tela import Desenhista, PaginaPronta
 from .conferencia import ConferenciaDaFigura
 from .dados_do_projeto import DadosDoProjeto
 from .elementos import TracoDoPainel
@@ -145,14 +147,13 @@ LADO_DA_MINIATURA = 40
 """O lado (px) da miniatura de cada figura na lista."""
 
 
-def miniatura_dos_pixels(pixels, lado: int = LADO_DA_MINIATURA, razao: float = 1.0) -> QIcon:
-    """A miniatura da página desenhada (RGBA, ``altura × largura × 4``): na proporção dela, com a borda da folha."""
-    altura, largura = pixels.shape[:2]
-    imagem = QImage(pixels.data, largura, altura, 4 * largura, QImage.Format.Format_RGBA8888)
+def miniatura_da_imagem(imagem: QImage, lado: int = LADO_DA_MINIATURA, razao: float = 1.0) -> QIcon:
+    """A miniatura da página desenhada: na proporção dela, com a borda da folha."""
     n = max(1, round(lado * razao))
     pequena = imagem.scaled(
         n - 2, n - 2, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
     )
+    pequena.setDevicePixelRatio(1.0)
     quadro = QPixmap(n, n)
     quadro.fill(Qt.GlobalColor.transparent)
     p = QPainter(quadro)
@@ -270,7 +271,12 @@ class AreaDeFiguras(QWidget):
         self._fontes_ouvidas: set = set()
         self._mudadas: set[str] = set()  # as figuras cujo conteúdo mudou desde o último desenho
         self._ultima_vista: dict[str, Figura] = {}  # cada figura como foi desenhada pela última vez
-        self._guardada = None  # (a figura, a assinatura, a PaginaDesenhada): o retoque
+        self._desenhista: Desenhista | None = (
+            None  # a página viva do último desenho (com a thread, enquanto ela desenha)
+        )
+        self._assinatura: tuple | None = None  # as vistas e os dados dela
+        self._dados_velhos = True  # algo que não é a figura mudou: os dados se colhem de novo
+        self._na_mao: Figura | None = None  # a figura do gesto em curso, ainda fora do projeto
         self._continua = False  # a última mudança foi um ajuste contínuo (as duas passadas)
         self.passadas: list[str] = []  # "meia" ou "inteira", de cada desenho (os testes leem)
         self._caminhos: dict[str, Path] = {}  # o último arquivo exportado de cada figura (o Ctrl+E repete)
@@ -362,7 +368,7 @@ class AreaDeFiguras(QWidget):
         self.pagina = PaginaDaFigura(self)
         self.pagina.painelClicado.connect(self.escolher_painel)
         self.pagina.painelClicado.connect(lambda _id: self.propriedades.abrir_aba("painel"))
-        self.pagina.zoomMudou.connect(self.pedir_desenho)
+        self.pagina.zoomMudou.connect(self._zoom_mudou)
         self.pagina.elementoEscolhido.connect(self._elemento_escolhido)
         self.pagina.elementoArrastado.connect(self.arrastar_elemento)
         self.pagina.zoomPedido.connect(self.ampliar_eixo)
@@ -370,7 +376,9 @@ class AreaDeFiguras(QWidget):
         self.pagina.menuPedido.connect(self.menu_do_elemento)
         self.pagina.vistaSolta.connect(self.soltar_vista)
         self.pagina.painelSolto.connect(self.soltar_painel)
-        self.pagina.painelArrastado.connect(self.mover_na_prancheta)
+        folha = self.pagina.folha
+        folha.figuraMudada.connect(self._a_mao_mudou)
+        folha.previaPedida.connect(self._previa_da_mao)
         self.pagina.lupaPedida.connect(self.lupa)
         self.pagina.automaticoPedido.connect(self.limites_automaticos)
         self.pagina.novaFiguraPedida.connect(lambda: self.nova_figura())
@@ -490,6 +498,7 @@ class AreaDeFiguras(QWidget):
         self._miniaturas.clear()
         self.dados = DadosDoProjeto(projeto, self.analise, self.materializacoes)
         self._fontes_ouvidas = set()
+        self._dados_velhos, self._na_mao = True, None
         for sinal, alvo in self._ligacoes(projeto):
             sinal.connect(alvo)
         for fonte in projeto.fontes:
@@ -514,13 +523,13 @@ class AreaDeFiguras(QWidget):
 
     def _fonte_entrou(self, fonte, _indice: int) -> None:
         self._ouvir_a_fonte(fonte)
-        self.pedir_desenho()
+        self._os_dados_mudaram()
 
     def _ouvir_a_fonte(self, fonte) -> None:
         """A pirâmide de uma captura chega depois de abrir o projeto: a página se refaz com ela."""
         if fonte not in self._fontes_ouvidas:
             self._fontes_ouvidas.add(fonte)
-            fonte.piramidesProntas.connect(lambda *_a: self.pedir_desenho())
+            fonte.piramidesProntas.connect(lambda *_a: self._os_dados_mudaram())
 
     @property
     def _dados(self) -> DadosDoProjeto:
@@ -580,6 +589,7 @@ class AreaDeFiguras(QWidget):
     def _vistas_mudaram(self, *_a) -> None:
         self.lista_de_vistas.encher(self.projeto)
         self._mostrar_os_vazios()
+        self._dados_velhos = True
         self._mostrar()
 
     def _tracos_mudaram(self, vista: Vista, _traco, _posicao: int) -> None:
@@ -605,6 +615,11 @@ class AreaDeFiguras(QWidget):
         próximo desenho."""
         if self.figura_id is not None:
             self._mudadas.add(self.figura_id)
+        self._os_dados_mudaram()
+
+    def _os_dados_mudaram(self) -> None:
+        """Os números, os traços ou o nome de uma vista podem ser outros: o próximo desenho colhe tudo de novo."""
+        self._dados_velhos = True
         self.pedir_desenho()
 
     def _usa(self, id_da_vista: str | None) -> bool:
@@ -619,6 +634,7 @@ class AreaDeFiguras(QWidget):
         vistas = [(v.id, v.nome, v.tipo) for v in self._vistas_de_dados()] if self.projeto is not None else []
         self.propriedades.mostrar(figura, self.painel_id, vistas)
         self.pagina.escolher(self.painel_id)
+        self.pagina.folha.figura = figura
         self._mostrar_o_vazio()
         self.resumoMudou.emit(self.resumo())
         self.pedir_desenho()
@@ -670,7 +686,9 @@ class AreaDeFiguras(QWidget):
         self.projeto.pilha.push(comando)
 
     def _mudar(self, nova: Figura, texto: str, juntar: bool) -> None:
-        self._continua = juntar  # um ajuste contínuo (girar um número, arrastar): a prévia em duas passadas
+        self._continua = (
+            juntar and not self.pagina.folha.selecao
+        )  # um ajuste contínuo (girar um número, arrastar): a prévia em duas passadas
         self._empilhar(MudarFigura(self.projeto, nova, texto, juntar=juntar))
 
     def figura_da_vista(self, vista: Vista, id_do_modelo: str = "ieee_1") -> Figura:
@@ -933,11 +951,46 @@ class AreaDeFiguras(QWidget):
     # ------------------------------------------------------------------ desenhar
 
     def pedir_desenho(self) -> None:
-        if self.figura is not None and self.isVisible() and self.pagina.folha.imagem is None:
-            figura = self.figura
+        """O desenho da figura como está: na hora, se só uma parte dela mudou; senão, juntando os pedidos da rajada."""
+        figura = self._na_mao or self.figura
+        if figura is not None and self.isVisible() and self.pagina.folha.pronta is None:
             self.pagina.definir_tamanho(figura.largura_mm, figura.altura_mm, coluna_mm=figura.pagina.largura_mm)
             self._folha_em_branco(figura)  # na hora do clique, e não depois da espera
-        self.espera.start()
+        if self._desenhando is not None and self._na_mao is not None:
+            self._de_novo = True
+        elif figura is not None and self._desenhando is None and self._leve(figura):
+            self.espera.stop()
+            self._desenhar()
+        else:
+            self.espera.start()
+
+    def _leve(self, figura: Figura) -> bool:
+        """Se o desenho refaz só o que mudou: não há por que esperar a rajada acabar (o pedido que chega com outro
+        desenhando já espera por ele)."""
+        d = self._desenhista
+        if d is None or self._dados_velhos or not self.isVisible() or d.viva.dpi != self.pagina.dpi_do_desenho():
+            return False
+        return comparar(d.viva.figura, figura) is not None
+
+    def _zoom_mudou(self) -> None:
+        """A página estica na hora; o desenho no dpi novo vem depois."""
+        self.pagina.ajustar_ao_zoom()
+        self.pedir_desenho()
+
+    # ------------------------------------------------------------------ a mão
+
+    def _a_mao_mudou(self, nova: Figura, texto: str, juntar: bool) -> None:
+        """Um gesto terminou: um passo de desfazer."""
+        self._na_mao = None
+        self._mudar(nova, texto, juntar)
+
+    def _previa_da_mao(self, figura: Figura | None) -> None:
+        """O gesto em curso muda o desenho de um item: a prévia acompanha, sempre com o último pedido."""
+        self._na_mao = figura
+        if figura is not None or (self._desenhista is not None and self._desenhando is None):
+            if figura is None and self._desenhista is not None and self._desenhista.viva.figura == self.figura:
+                return
+            self.pedir_desenho()
 
     def showEvent(self, evento) -> None:
         super().showEvent(evento)
@@ -1003,8 +1056,6 @@ class AreaDeFiguras(QWidget):
             return
         aba, campo = edicao.ONDE.get(e.tipo, ("painel", ""))
         self.propriedades.abrir_aba(aba)
-        if e.tipo == "texto_livre":
-            self.propriedades.textos_livres.escolher(e.chave)
         if e.tipo == "entrada":
             tracos = self.propriedades.secao_dos_tracos.traco
             k = tracos.findData(e.chave)
@@ -1019,8 +1070,8 @@ class AreaDeFiguras(QWidget):
             self.propriedades.mostrar_o_campo(campo)
 
     def _pagina_px(self) -> tuple[float, float]:
-        imagem = self.pagina.folha.imagem
-        return (float(imagem.width()), float(imagem.height())) if imagem is not None else (1.0, 1.0)
+        pronta = self.pagina.folha.pronta
+        return (float(pronta.largura), float(pronta.altura)) if pronta is not None else (1.0, 1.0)
 
     def _aplicar(self, m, juntar: bool = False) -> None:
         if m is None:
@@ -1250,18 +1301,6 @@ class AreaDeFiguras(QWidget):
             return
         self._aplicar(m)
 
-    def mover_na_prancheta(self, id_do_painel: str, dx: float, dy: float, modo: str) -> None:
-        """O painel arrastado na prancheta (o Shift+arrasto na composição livre): anda ou muda de tamanho."""
-        figura = self.figura
-        if figura is None or not figura.livre:
-            return
-        try:
-            m = edicao.mover_na_prancheta(figura, id_do_painel, dx, dy, modo)
-        except fig.FiguraInvalida as erro:
-            Toast.mostrar(self.window(), str(erro), "aviso")
-            return
-        self._aplicar(m)
-
     def compor_livre(self, ligada: bool) -> None:
         """Liga a prancheta (cada painel fica onde está na página desenhada) ou volta à grade."""
         figura = self.figura
@@ -1275,9 +1314,9 @@ class AreaDeFiguras(QWidget):
         """A área dos dados de cada painel na página desenhada agora (a união dos eixos dele, sem os números e os
         nomes), em fração da página, o y de cima para baixo."""
         folha = self.pagina.folha
-        if folha.imagem is None or folha.imagem.width() <= 0:
+        if folha.pronta is None:
             return {}
-        largura, altura = float(folha.imagem.width()), float(folha.imagem.height())
+        largura, altura = float(folha.pronta.largura), float(folha.pronta.altura)
         uniao: dict[str, list[float]] = {}
         for e in folha.elementos:
             if e.tipo != "eixo" or not e.painel:
@@ -1658,8 +1697,9 @@ class AreaDeFiguras(QWidget):
         self.copiada.emit()
 
     def _desenhar(self) -> None:
-        """Colhe os dados aqui e desenha a página numa thread de trabalho."""
-        figura = self.figura
+        """Colhe os dados aqui e desenha a página numa thread de trabalho: só o que mudou, se a página do último desenho
+        serve (``dados/pagina_viva.py``)."""
+        figura = self._na_mao or self.figura
         if figura is None or self.projeto is None:
             return
         if not self.isVisible():
@@ -1669,75 +1709,87 @@ class AreaDeFiguras(QWidget):
             self._de_novo = True
             return
         self._pendente = False
-        vistas, colhidos = self._colher(figura)
         self.pagina.definir_tamanho(figura.largura_mm, figura.altura_mm, coluna_mm=figura.pagina.largura_mm)
         self._folha_em_branco(figura)
         dpi = self.pagina.dpi_do_desenho()
         self._geracao += 1
         geracao = self._geracao
-        assinatura = (dpi, vistas, colhidos.assinatura())
-        # 5.8: a página guardada só é retocada com os mesmos dados, no mesmo dpi, e só no que muda os artistas.
-        guardada = self._guardada
-        if guardada is not None and (
-            guardada[0].id != figura.id or guardada[1] != assinatura or not so_retoque(guardada[0], figura)
-        ):
-            guardada = None
-        self._guardada = None  # até o desenho voltar: a página guardada está com a thread
-        # 5.8, as duas passadas: num ajuste contínuo que não se retoca, primeiro na metade do dpi (logo), depois no
-        # dpi da tela.
-        meia = getattr(self, "_continua", False) and guardada is None and dpi >= 2 * DPI_MINIMO_DA_PREVIA
-        conferir = self._pedido_da_conferencia(figura)
+        desenhista, mudanca = self._desenhista, None
+        if desenhista is not None and desenhista.viva.dpi == dpi:
+            mudanca = comparar(desenhista.viva.figura, figura)
+        leve = desenhista is not None and mudanca is not None and mudanca.leve and not self._dados_velhos
+        if leve and desenhista is not None:
+            vistas, dados, assinatura = desenhista.viva.vistas, desenhista.viva.dados, self._assinatura
+        else:
+            vistas, dados = self._colher(figura)
+            antes, assinatura = self._assinatura, (vistas, dados.assinatura())
+            if antes is None or antes[0] != vistas or not mesmos_dados(antes[1], assinatura[1]):
+                mudanca = None
+        self._dados_velhos = False
+        self._desenhista = None  # até o desenho voltar: a página viva está com a thread
+        # As duas passadas: num ajuste contínuo que refaz a página toda, primeiro na metade do dpi (logo), depois no dpi
+        # da tela.
+        meia = self._continua and mudanca is None and dpi >= 2 * DPI_MINIMO_DA_PREVIA
+        em_gesto = self._na_mao is not None
+        # Só o desenho inteiro traz a conferência; depois das mudanças em partes, ela espera a mão parar.
+        conferir = None if meia or mudanca is not None or em_gesto else self._pedido_da_conferencia(figura)
         self._continua = False
         if meia:
             dpi = dpi / 2
-            assinatura = (dpi, vistas, colhidos.assinatura())
 
         def trabalho(_progresso, _cancelado):
-            pagina = guardada[2] if guardada is not None and retocar(guardada[2], guardada[0], figura) else None
-            if pagina is None:
-                pagina = desenhar(figura, vistas, colhidos, dpi=dpi, exato=False)
-            pixels = pagina.pixels()
-            avisos = None if meia else _conferir(pagina, figura, *conferir)
-            return pixels, pagina.paineis, pagina.eixos, pagina.elementos(), avisos, (figura, assinatura, pagina)
+            d = desenhista
+            if d is None or mudanca is None or not d.atualizar(figura, vistas, dados):
+                d = Desenhista(figura, vistas, dados, dpi)
+            pronta = d.pronta()
+            avisos = None if conferir is None else _conferir(d.viva.pagina, figura, *conferir)
+            return d, assinatura, pronta, avisos
 
         self._desenhando = self.tarefas.iniciar(
             self.tr("Desenhar a figura {}").format(figura.nome),
             trabalho,
             "figuras",
             mostrar=False,
-            ao_terminar=lambda t: self._desenhou(t, geracao, dpi, meia),
+            ao_terminar=lambda t: self._desenhou(t, geracao, meia, em_gesto),
         )
 
     def _folha_em_branco(self, figura: Figura) -> None:
         """Sem nenhuma página à vista, a folha em branco, já no tamanho dela (FIG-08). Trocar de figura mantém a de antes até a
         nova chegar: com o Matplotlib aquecido são ~50 ms, e a folha piscaria."""
-        if self.pagina.folha.imagem is None:
+        if self.pagina.folha.pronta is None:
             self.pagina.esperar([fig.caixa_do_painel(figura, p) for p in figura.paineis])
 
-    def _desenhou(self, tarefa, geracao: int, dpi: float, meia: bool = False) -> None:
+    def _desenhou(self, tarefa, geracao: int, meia: bool = False, em_gesto: bool = False) -> None:
         if not isValid(self):
             return
         self._desenhando = None
         self.passadas.append("meia" if meia else "inteira")
         del self.passadas[:-20]
+        if tarefa.estado == "concluida":
+            self._desenhista, self._assinatura = tarefa.resultado[:2]  # a página viva, para a próxima mudança
+        else:
+            self._dados_velhos = True
         if self._de_novo:
             self._de_novo = False
             self.pedir_desenho()
         elif meia and geracao == self._geracao and tarefa.estado == "concluida":
             self.espera.start()  # a segunda passada, no dpi da tela
-        if tarefa.estado == "concluida":
-            self._guardada = tarefa.resultado[-1]  # a página do último desenho, para o próximo retoque
         if tarefa.estado == "falhou" and self.pagina.folha.esperando:  # o motivo está nas Tarefas e no log
             self.pagina.folha.parar_de_esperar()
             self.pagina.zoom.setText(self.tr("A figura não foi desenhada"))
-        if geracao != self._geracao or tarefa.estado != "concluida":
+        if tarefa.estado != "concluida" or (geracao != self._geracao and not em_gesto):
             return
-        self._mostrar_o_desenho(tarefa.resultado, dpi)
+        _desenhista, _assinatura, pronta, avisos = tarefa.resultado
+        self._mostrar_o_desenho(pronta, avisos, em_gesto)
+        if avisos is None and not meia and not em_gesto:
+            self.espera_da_conferencia.start()  # a conferência depois, com a mão parada
 
-    def _mostrar_o_desenho(self, resultado: tuple, dpi: float) -> None:
-        pixels, caixas, eixos, elementos, avisos, _guardada = resultado
-        self._dpi_da_previa = dpi
+    def _mostrar_o_desenho(self, pronta: PaginaPronta, avisos: list[Aviso] | None, em_gesto: bool = False) -> None:
+        self._dpi_da_previa = pronta.dpi
         figura = self.figura
+        if em_gesto:  # a figura do projeto ainda é a de antes
+            self.pagina.mostrar(pronta)
+            return
         if figura is not None:
             self._ultima_vista[figura.id] = figura
             if figura.id in self._mudadas:
@@ -1745,19 +1797,22 @@ class AreaDeFiguras(QWidget):
                 if figura.mantida is not None:
                     self.espera_da_mantida.start()
         livre = figura is not None and figura.livre
-        self.pagina.folha.prancheta = livre
         self.pagina.folha.vazias = edicao.celulas_vazias(figura) if figura is not None and not livre else []
-        self.pagina.mostrar(pixels, caixas, dpi, elementos)
-        self.propriedades.definir_eixos(eixos)
+        self.pagina.mostrar(pronta)
+        self.propriedades.definir_eixos(dict(pronta.eixos))
         self.pagina.escolher(self.painel_id)
         if avisos is not None:
-            self.conferencia.mostrar(avisos)
-            if figura is not None:
-                self._por_a_miniatura(figura.id, pixels)
+            self._mostrar_a_conferencia(avisos)
         self.desenhada.emit()
 
-    def _por_a_miniatura(self, id_da_figura: str, pixels) -> None:
-        icone = miniatura_dos_pixels(pixels, razao=self.devicePixelRatioF())
+    def _mostrar_a_conferencia(self, avisos: list[Aviso]) -> None:
+        self.conferencia.mostrar(avisos)
+        imagem = self.pagina.folha.imagem
+        if self.figura is not None and imagem is not None:
+            self._por_a_miniatura(self.figura.id, imagem)
+
+    def _por_a_miniatura(self, id_da_figura: str, imagem: QImage) -> None:
+        icone = miniatura_da_imagem(imagem, razao=self.devicePixelRatioF())
         self._miniaturas[id_da_figura] = icone
         for k in range(self.lista.count()):
             if self.lista.item(k).data(Qt.ItemDataRole.UserRole) == id_da_figura:
@@ -1775,11 +1830,37 @@ class AreaDeFiguras(QWidget):
         return self.exportacao.saidas_para(figura) or [], self.exportacao.id_do_perfil
 
     def reconferir(self) -> None:
-        """Refaz os avisos com a última página desenhada (a exportação mudou: o raster), sem desenhar de novo."""
-        guardada, figura = self._guardada, self.figura
-        if guardada is None or figura is None or guardada[0] is not figura or self._desenhando is not None:
+        """Os avisos da última página desenhada, sem a desenhar de novo, com a mão parada: um objeto mudou, ou a
+        exportação (o raster)."""
+        desenhista, figura = self._desenhista, self.figura
+        if figura is None or not self.isVisible():
             return
-        self.conferencia.mostrar(_conferir(guardada[2], figura, *self._pedido_da_conferencia(figura)))
+        if self._desenhando is not None or self._na_mao is not None or self.espera.isActive():
+            self.espera_da_conferencia.start()
+            return
+        if desenhista is None or desenhista.viva.figura != figura:
+            return
+        pedido = self._pedido_da_conferencia(figura)
+        self._desenhista = None  # com a thread
+        self._desenhando = self.tarefas.iniciar(
+            self.tr("Conferir a figura {}").format(figura.nome),
+            lambda _progresso, _cancelado: (desenhista, _conferir(desenhista.viva.pagina, figura, *pedido)),
+            "figuras",
+            mostrar=False,
+            ao_terminar=self._conferiu,
+        )
+
+    def _conferiu(self, tarefa) -> None:
+        if not isValid(self):
+            return
+        self._desenhando = None
+        if tarefa.estado == "concluida":
+            self._desenhista, avisos = tarefa.resultado
+            if self._desenhista.viva.figura == self.figura:
+                self._mostrar_a_conferencia(avisos)
+        if self._de_novo:
+            self._de_novo = False
+            self.pedir_desenho()
 
     def corrigir_aviso(self, aviso: Aviso) -> None:
         """O "Corrigir" de um aviso: a figura consertada (um passo do desfazer), ou o dpi da exportação."""

@@ -64,7 +64,9 @@ def test_os_paineis_as_curvas_em_tabelas_a_legenda_e_os_textos(tmp_path):
     assert tabelas[0].read_text().startswith("x,y\n") and primeira.shape == (len(x), 2)
     np.testing.assert_allclose(primeira[:, 1], y, rtol=1e-8)
     assert "\\addlegendentry" in texto and "legend columns=2" in texto
-    assert "Rede de casa" in texto and "Nota: 60 Hz" in texto and "\\draw[->" in texto  # o texto com a seta
+    assert (
+        "Rede de casa" in texto and "Nota: 60 Hz" in texto and "pico" in texto and "-- cycle" in texto
+    )  # o texto com a seta
     assert "use comma" in texto  # o idioma da figura
     assert _compila(tmp_path, destino)
 

@@ -8,6 +8,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
+from PySide6.QtWidgets import QCheckBox  # noqa: E402
 from sh_analyzer_gui import idioma  # noqa: E402
 from sh_analyzer_gui.areas.figuras.propriedades import ABAS  # noqa: E402
 from sh_analyzer_gui.componentes.basicos import RolagemVertical  # noqa: E402
@@ -33,10 +34,8 @@ def _medir(rolagem: RolagemVertical) -> tuple[int, int, int]:
 def test_as_propriedades_das_figuras_cabem_na_lateral(lingua, janela, qtbot, tmp_path):  # noqa: F811
     area = _figura_com_dois_tracos(janela, qtbot, tmp_path)
     props = area.propriedades
-    # O que mais alarga cada aba à vista: um texto livre escolhido (os campos dele e a seta) e o inset ligado.
-    props.textos_livres.por_um_texto()
-    props.textos_livres.com_seta.setChecked(True)
-    props.secao_do_inset.findChild(type(props.textos_livres.com_seta), "inset_ligado").setChecked(True)
+    # O que mais alarga cada parte à vista: o inset ligado.
+    props.secao_do_inset.findChild(QCheckBox, "inset_ligado").setChecked(True)
     for chave in ABAS:
         rolagem = props.aba(chave)
         props.setCurrentWidget(rolagem)

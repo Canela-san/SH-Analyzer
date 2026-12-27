@@ -8,8 +8,7 @@ edita na página da figura, sem Qt.
   clique os edita);
 * ``legenda`` e ``entrada`` (uma linha dela, com o traço em ``chave``);
 * ``anotacao`` (o id em ``chave``) e ``inset``;
-* ``titulo`` (o título do painel, no meio) e ``texto_livre`` (um texto da figura, fora dos eixos: o id em ``chave``,
-  sem painel);
+* ``titulo`` (o título do painel, no meio);
 * ``divisao_linha`` e ``divisao_coluna`` (entre as linhas ou colunas da grade, o número da de baixo ou da direita em
   ``chave``) e ``fundo`` (a borda de baixo da página): uma caixa sem espessura, que a página engrossa.
 
@@ -31,7 +30,6 @@ if TYPE_CHECKING:
 
 
 TIPOS = (
-    "texto_livre",
     "entrada",
     "legenda",
     "rotulo",
@@ -46,8 +44,8 @@ TIPOS = (
     "eixo",
 )
 """Os tipos, na ordem em que o clique os prefere (a entrada antes da legenda, o texto antes do eixo)."""
-EDITAVEIS = ("rotulo", "titulo", "nome_x", "nome_y", "anotacao", "entrada", "texto_livre")
-MOVEIS = ("legenda", "rotulo", "nome_x", "nome_y", "anotacao", "inset", "texto_livre")
+EDITAVEIS = ("rotulo", "titulo", "nome_x", "nome_y", "anotacao", "entrada")
+MOVEIS = ("legenda", "rotulo", "nome_x", "nome_y", "anotacao", "inset")
 """Os que as setas do teclado também movem."""
 LINHAS = ("divisao_linha", "divisao_coluna", "fundo")
 
@@ -244,22 +242,16 @@ def _da_legenda(ax, regua: _Regua, id_: str, k: int, mapa: MapaDoEixo) -> Iterat
 
 
 def _das_anotacoes(ax, regua: _Regua, id_: str, mapa: MapaDoEixo) -> Iterator[Elemento]:
-    """Os textos livres, na ordem em que estão no eixo, e cada anotação com a caixa de todos os artistas dela."""
+    """Cada anotação com a caixa de todos os artistas dela."""
     from matplotlib.transforms import Bbox
 
     por_anotacao: dict[str, list] = {}
     for artista in ax.get_children():
-        livre, dono = getattr(artista, "_sh_texto_livre", None), getattr(artista, "_sh_anotacao", None)
-        if (livre is None and dono is None) or not artista.get_visible():
+        dono = getattr(artista, "_sh_anotacao", None)
+        if dono is None or not artista.get_visible():
             continue
         b = regua.da_caixa(artista)
-        if b is None:
-            continue
-        if livre is not None:
-            if b.width > 0:
-                caixa = _caixa(b, regua.altura)
-                yield Elemento("texto_livre", caixa, "", livre, artista.get_text(), editavel=True)
-        elif b.width > 0 or b.height > 0:
+        if b is not None and (b.width > 0 or b.height > 0):
             por_anotacao.setdefault(str(dono), []).append(b)
     for dono, partes in por_anotacao.items():
         yield Elemento("anotacao", _caixa(Bbox.union(partes), regua.altura), id_, dono, eixo=mapa, editavel=True)

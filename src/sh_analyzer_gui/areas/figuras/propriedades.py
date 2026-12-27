@@ -47,7 +47,7 @@ from .elementos import SecaoDosEixos, SecaoDosTracos, TracoDoPainel
 from .estilo import SecaoDoEstilo
 from .exportacao import SecaoDeExportacao
 from .secoes import campo_decimal, secao
-from .textos_e_legenda import SecaoDaLegenda, SecaoDosTextos, SecaoDosTextosLivres
+from .textos_e_legenda import SecaoDaLegenda, SecaoDosTextos
 
 IDIOMAS = ("pt-BR", "en")
 TIPOS = {
@@ -244,18 +244,25 @@ class PropriedadesDaFigura(QTabWidget):
             )
         )
         self.prancheta.toggled.connect(lambda v: None if self._enchendo else self.pranchetaPedida.emit(v))
+        self.legenda_unica = QCheckBox(self.tr("Uma só, embaixo da figura"))
+        self.legenda_unica.setObjectName("legenda_unica")
+        self.legenda_unica.setToolTip(
+            self.tr("Os traços de todos os painéis numa legenda só, fora deles (um nome que se repete entra uma vez)")
+        )
+        self.legenda_unica.toggled.connect(
+            lambda v: self._tentar(lambda: self._aberta.com(legenda_unica=v), self.tr("Mudar a legenda única"))
+        )
         self._secao(
             self.tr("Grade"),
             [
                 (self.tr("Linhas"), grade),
                 (self.tr("Eixos juntos"), eixos),
                 (self.tr("Vão"), self.vao),
+                (self.tr("Legenda"), self.legenda_unica),
                 ("", self.prancheta),
                 ("", self.acrescentar),
             ],
         )
-        self.textos_livres = SecaoDosTextosLivres(self._tentar, self.coluna.parentWidget())
-        self.coluna.addWidget(self.textos_livres)
 
         # O painel escolhido
         self.titulo_do_painel = QLabel()
@@ -406,7 +413,6 @@ class PropriedadesDaFigura(QTabWidget):
         self._veu.raise_()
         self.sem_painel.setVisible(self.painel is None)
         self.exportacao.mostrar(figura)
-        self.textos_livres.mostrar(figura)
         if figura is None:
             return
         self._enchendo = True
@@ -414,7 +420,7 @@ class PropriedadesDaFigura(QTabWidget):
             self.nome.setText(figura.nome)
             self.modelo.setCurrentIndex(self.modelo.findData(figura.modelo))
             self.largura.setText(f"{formatar_campo(figura.largura_mm, 'g')} mm")
-            self.altura.setRange(fig.ALTURA_MINIMA_MM, figura.pagina.altura_maxima_mm)
+            self.altura.setRange(fig.ALTURA_MINIMA_MM, figura.altura_maxima_mm)
             self.altura.setValue(figura.altura_mm)
             self.idioma.escolher(IDIOMAS.index(figura.idioma))
             menor = fig.menor_grade(figura)
@@ -426,6 +432,7 @@ class PropriedadesDaFigura(QTabWidget):
             self.eixo_y.setChecked(figura.eixos_y_compartilhados)
             self.vao.setValue(figura.vao_mm or 0.0)
             self.prancheta.setChecked(figura.livre)
+            self.legenda_unica.setChecked(figura.legenda_unica)
             for campo in (self.vao, self.eixo_x, self.eixo_y):  # a prancheta não tem vão nem eixos juntos
                 campo.setEnabled(not figura.livre)
             self._mostrar_o_painel(figura)

@@ -1,6 +1,6 @@
 """A composição livre das Figuras, a prancheta (docs/gui-melhorias.md, 5.5, P3): os painéis em qualquer lugar da
-página, cada um na caixa dele; ligar a prancheta deixa cada painel onde está, o Shift+arrasto o move (com as guias) e
-pelo canto muda o tamanho dele, e a vista solta fora dos painéis vira um painel ali. Sem tela."""
+página, cada um na caixa dele; ligar a prancheta deixa cada painel onde está, arrastar o move (com as guias) e a alça
+do canto muda o tamanho dele, e a vista solta fora dos painéis vira um painel ali. Sem tela."""
 
 from dataclasses import replace
 from typing import Any
@@ -17,9 +17,10 @@ from sh_analyzer_gui.dados import figura as fig  # noqa: E402
 from sh_analyzer_gui.dados.figura import Figura, FiguraInvalida, Painel  # noqa: E402
 from sh_analyzer_gui.dados.mapa_da_pagina import mapear  # noqa: E402
 from test_gui_desenho_da_figura import CORRENTE, TENSAO, Dados, _vista  # noqa: E402
-from test_gui_figuras_no_mouse import _arrastar, _redesenhada  # noqa: E402
+from test_gui_figuras_no_mouse import SEM, _arrastar, _redesenhada  # noqa: E402
 from test_gui_jornada_estilo import _figura_com_dois_tracos, janela  # noqa: E402,F401
 
+CTRL = Qt.KeyboardModifier.ControlModifier
 VISTAS = {"v": _vista("v", TENSAO, CORRENTE, sobrepor=True), "t": _vista("t", TENSAO)}
 
 
@@ -71,7 +72,7 @@ def test_o_desenho_poe_cada_painel_na_caixa_dele():
     assert pagina.celulas and mapear  # o mapa é o de sempre
 
 
-def test_ligar_mover_esticar_e_soltar_uma_vista():
+def test_ligar_e_soltar_uma_vista():
     grade = Figura(
         "f", "Grade", "ieee_2", colunas=2, paineis=(Painel("a", 0, 0, vista="v"), Painel("b", 0, 1, vista="t"))
     )
@@ -80,11 +81,6 @@ def test_ligar_mover_esticar_e_soltar_uma_vista():
     assert m.figura.paineis[1].caixa == fig.caixa_da_celula(grade, grade.paineis[1])  # o que faltou: a célula
     f = m.figura
     assert f is not None
-    movida = edicao.mover_na_prancheta(f, "a", 0.05, -0.02, "levar").figura
-    assert movida.paineis[0].caixa == pytest.approx((0.15, 0.08, 0.35, 0.7))
-    esticada = edicao.mover_na_prancheta(f, "a", 0.1, -0.9, "esticar").figura
-    assert esticada.paineis[0].caixa == pytest.approx((0.1, 0.1, 0.45, fig.CAIXA_MINIMA))
-    assert edicao.mover_na_prancheta(f, "a", 0.0, 0.0, "levar") is None
     # A vista solta: num painel, troca a dele; fora, um painel novo centrado no ponto (a página não cresce).
     trocada = edicao.soltar_vista_na_prancheta(f, "t", 0.2, 0.3, "novo").figura
     assert trocada.paineis[0].vista == "t" and len(trocada.paineis) == 2
@@ -110,43 +106,27 @@ def test_a_prancheta_na_area(janela, qtbot, tmp_path):  # noqa: F811
     assert area.figura.paineis[0].caixa == pytest.approx(antes[id_], abs=2e-3)
     assert area.areas_dos_dados()[id_] == pytest.approx(antes[id_], abs=4e-3)
     assert not area.propriedades.vao.isEnabled()
-    # O Shift+arrasto move o painel (com o Alt, sem as guias)...
+    # Arrastar os dados move o painel (com o Ctrl depois de começar, sem as guias)...
     centro = folha.area_dos_dados(id_).center()
     passos = pilha.index()
-    _redesenhada(
-        qtbot,
-        area,
-        lambda: _arrastar(
-            folha,
-            centro,
-            centro + QPointF(-30, 20),
-            mods=Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.AltModifier,
-        ),
-    )
+    _redesenhada(qtbot, area, lambda: _arrastar(folha, centro, centro + QPointF(-30, 20), depois=CTRL))
     x, y, w, h = area.figura.paineis[0].caixa
+    assert folha.selecao == [id_] and area.painel_id == id_
     assert x == pytest.approx(antes[id_][0] - 30 / folha.width(), abs=2e-3)
     assert y == pytest.approx(antes[id_][1] + 20 / folha.height(), abs=2e-3) and pilha.index() == passos + 1
-    # ... e pelo canto muda o tamanho.
-    canto = folha.area_dos_dados(id_).bottomRight() - QPointF(1, 1)
-    _redesenhada(
-        qtbot,
-        area,
-        lambda: _arrastar(
-            folha,
-            canto,
-            canto + QPointF(-40, -25),
-            mods=Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.AltModifier,
-        ),
-    )
+    # ... e a alça do canto muda o tamanho.
+    canto = next(a for a in folha.mao.alcas() if a.dado == (1, 1)).onde
+    _redesenhada(qtbot, area, lambda: _arrastar(folha, canto, canto + QPointF(-40, -25), depois=CTRL))
     assert area.figura.paineis[0].caixa[2] == pytest.approx(w - 40 / folha.width(), abs=2e-3)
     assert area.figura.paineis[0].caixa[3] == pytest.approx(h - 25 / folha.height(), abs=2e-3)
     # As guias: perto do meio da página, ele gruda.
-    area_agora = folha.area_dos_dados(id_)
-    d, (guias_x, _guias_y) = folha._grudar_o_painel(
-        id_, "levar", QPointF(folha.width() / 2 - area_agora.center().x() + 3, 0)
+    centro = folha.area_dos_dados(id_).center()
+    _redesenhada(
+        qtbot, area, lambda: _arrastar(folha, centro, QPointF(folha.width() / 2 + 3, centro.y() + 40), depois=SEM)
     )
-    assert guias_x == [folha.width() / 2] and d.x() == pytest.approx(folha.width() / 2 - area_agora.center().x())
+    x, _y, w, _h = area.figura.paineis[0].caixa
+    assert x + w / 2 == pytest.approx(0.5, abs=1e-4)
     # Desfazer volta à grade, passo a passo.
-    for _ in range(3):
+    for _ in range(4):
         _redesenhada(qtbot, area, pilha.undo)
     assert not area.figura.livre and not folha.prancheta and not area.propriedades.prancheta.isChecked()

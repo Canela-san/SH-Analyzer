@@ -20,7 +20,8 @@ from sh_analyzer_gui.dados import desenho_da_figura as dd  # noqa: E402
 from sh_analyzer_gui.dados import figura as fig  # noqa: E402
 from sh_analyzer_gui.dados import verificador as vf  # noqa: E402
 from sh_analyzer_gui.dados.exportar_figura import OpcoesDeExportacao  # noqa: E402
-from sh_analyzer_gui.dados.figura import Estilo, Figura, FiguraInvalida, Painel, TextoLivre  # noqa: E402
+from sh_analyzer_gui.dados.figura import Estilo, Figura, FiguraInvalida, Painel  # noqa: E402
+from sh_analyzer_gui.dados.objetos_da_pagina import Trecho, novo  # noqa: E402
 from test_gui_desenho_da_figura import CORRENTE, TENSAO, Dados, _vista  # noqa: E402
 from test_gui_jornada_estilo import _figura_com_dois_tracos, janela  # noqa: E402,F401
 from test_gui_jornada_figura import ESPERA_MS  # noqa: E402
@@ -102,7 +103,7 @@ def test_o_verificador_acusa_e_corrige():
         colunas=2,
         estilo=estilo,
         paineis=(Painel("a", 0, 0, vista="v"), Painel("b", 0, 1, vista="t")),
-        textos=(TextoLivre("n1", "Nota em cima", 0.3, 0.5), TextoLivre("n2", "Nota em cima", 0.3, 0.5)),
+        objetos=tuple(novo("texto", i, 50.0, 30.0, trechos=(Trecho("Nota em cima"),)) for i in ("n1", "n2")),
     )
     avisos = vf.verificar(_desenhada(f), f, [OpcoesDeExportacao("png", 150.0)])
     tipos = {a.tipo for a in avisos}

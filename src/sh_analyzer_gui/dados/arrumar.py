@@ -17,7 +17,7 @@ from typing import NamedTuple
 from . import figura as fig
 from . import objetos_da_pagina as objs
 from .figura import Figura, FiguraInvalida, Painel
-from .objetos_da_pagina import DE_PONTOS, Objeto
+from .objetos_da_pagina import ABERTOS, DE_PONTOS, Objeto
 
 LADO_MINIMO_MM = 0.5
 CANTOS = ((-1, -1), (1, -1), (1, 1), (-1, 1))
@@ -112,7 +112,7 @@ def uniao(caixas: Iterable[Caixa]) -> Caixa:
     return min(x0), min(y0), max(x1), max(y1)
 
 
-def _com_os_itens(figura: Figura, novos: Mapping[str, Painel | Objeto]) -> Figura:
+def com_os_itens(figura: Figura, novos: Mapping[str, Painel | Objeto]) -> Figura:
     if not novos:
         return figura
     return figura.com(
@@ -130,7 +130,7 @@ def _soltos(figura: Figura, ids: Collection[str]) -> list[Painel | Objeto]:
 
 def alcas(o: Objeto) -> tuple[tuple[int, int], ...]:
     """As alças de um objeto. As linhas não têm: puxam-se os pontos delas."""
-    if o.tipo in ("linha", "seta", "polilinha"):
+    if o.tipo in ABERTOS:
         return ()
     if o.tipo in ("imagem", "qr", "chamada", "equacao", "legenda"):
         return CANTOS
@@ -190,10 +190,10 @@ def com_a_caixa(figura: Figura, id_: str, antes: Quadro, depois: Quadro, alca: t
     """A figura com o item no quadro novo."""
     item = figura.item(id_)
     if isinstance(item, Painel):
-        return _com_os_itens(figura, {id_: _no_quadro(figura, item, depois)})
+        return com_os_itens(figura, {id_: _no_quadro(figura, item, depois)})
     if item is None:
         return figura
-    return _com_os_itens(figura, {id_: com_o_quadro(item, antes, depois, alca, letra_da_figura(figura, item))})
+    return com_os_itens(figura, {id_: com_o_quadro(item, antes, depois, alca, letra_da_figura(figura, item))})
 
 
 def escalar(
@@ -210,7 +210,7 @@ def escalar(
             novos[item.id] = _no_quadro(figura, item, depois)
         else:
             novos[item.id] = com_o_quadro(item, q, depois, (1, 1), letra_da_figura(figura, item))
-    return _com_os_itens(figura, novos)
+    return com_os_itens(figura, novos)
 
 
 def _no_quadro(figura: Figura, p: Painel, q: Quadro) -> Painel:
@@ -228,7 +228,7 @@ def com_o_ponto(figura: Figura, id_: str, k: int, ponto: tuple[float, float]) ->
         return figura
     pontos = pontos_na_pagina(o)
     pontos[k] = ponto
-    return _com_os_itens(figura, {id_: o.com_os_pontos(pontos)})
+    return com_os_itens(figura, {id_: o.com_os_pontos(pontos)})
 
 
 def pontos_na_pagina(o: Objeto) -> list[tuple[float, float]]:
@@ -256,7 +256,7 @@ def mover(figura: Figura, ids: Collection[str], dx: float, dy: float) -> Figura:
         else:
             leva = item.alvo is not None and any(q.contem(*item.alvo) for q in paineis)
             novos[item.id] = item.movido(dx, dy, com_o_alvo=leva)
-    return _com_os_itens(figura, novos)
+    return com_os_itens(figura, novos)
 
 
 def girar(
@@ -272,7 +272,7 @@ def girar(
         meio = de[item.id].centro
         x, y = girar_pontos([meio], centro, graus)[0]
         novos[item.id] = item.movido(x - meio[0], y - meio[1]).com(giro=item.giro + graus)
-    return _com_os_itens(figura, novos)
+    return com_os_itens(figura, novos)
 
 
 # ------------------------------------------------------------------ alinhar, distribuir, igualar
@@ -346,7 +346,7 @@ def igualar(figura: Figura, ids: Sequence[str], o_que: str, de: Mapping[str, Qua
             novos[item.id] = item.com(x=q.x, largura=largura)
         elif item.tipo not in A_LETRA_CRESCE:
             novos[item.id] = item.com(x=q.x, y=q.y, largura=largura, altura=altura)
-    return _com_os_itens(figura, novos)
+    return com_os_itens(figura, novos)
 
 
 # ------------------------------------------------------------------ a ordem, os grupos, a trava
@@ -387,7 +387,7 @@ def marcar(figura: Figura, ids: Collection[str], **campos) -> Figura:
         if item.id in ids:
             dele = {k: v for k, v in campos.items() if k != "nome" or isinstance(item, Objeto)}
             novos[item.id] = replace(item, **dele)
-    return _com_os_itens(figura, novos)
+    return com_os_itens(figura, novos)
 
 
 def agrupar(figura: Figura, ids: Collection[str], grupo: str) -> Figura:
@@ -472,6 +472,7 @@ __all__ = [
     "apagar",
     "colar",
     "com_a_caixa",
+    "com_os_itens",
     "com_o_grupo",
     "com_o_ponto",
     "com_o_quadro",

@@ -23,9 +23,16 @@ def _mouse(folha, tipo, ponto: QPointF, botoes, mods=SEM):
     QApplication.sendEvent(folha, evento)
 
 
-def _arrastar(folha, de: QPointF, ate: QPointF, mods=Qt.KeyboardModifier.AltModifier):
-    """Aperta em ``de``, anda em dois passos e solta em ``ate`` (com o Alt: sem grudar nas guias)."""
+def _arrastar(folha, de: QPointF, ate: QPointF, mods=Qt.KeyboardModifier.AltModifier, depois=None):
+    """Aperta em ``de``, anda em dois passos e solta em ``ate`` (com o Alt: sem grudar nas guias). ``depois``: aperta sem
+    tecla nenhuma, e anda com estas."""
     esquerdo = Qt.MouseButton.LeftButton
+    if depois is not None:
+        _mouse(folha, QEvent.Type.MouseButtonPress, de, esquerdo, SEM)
+        for ponto in ((de + ate) / 2, ate):
+            _mouse(folha, QEvent.Type.MouseMove, ponto, esquerdo, depois)
+        _mouse(folha, QEvent.Type.MouseButtonRelease, ate, Qt.MouseButton.NoButton, depois)
+        return
     _mouse(folha, QEvent.Type.MouseButtonPress, de, esquerdo, mods)
     _mouse(folha, QEvent.Type.MouseMove, (de + ate) / 2, esquerdo, mods)
     _mouse(folha, QEvent.Type.MouseMove, ate, esquerdo, mods)

@@ -68,10 +68,10 @@ def test_mudar_a_figura_nao_pisca_a_folha_em_branco(janela, qtbot):
     area.nova_figura()
     folha = area.pagina.folha
     qtbot.waitUntil(lambda: folha.imagem is not None, timeout=ESPERA_MS)
-    antes = folha.imagem
+    antes = folha.pronta
     with qtbot.waitSignal(area.desenhada, timeout=ESPERA_MS):
         area.pedir_desenho()
-        assert folha.imagem is antes and not folha.esperando  # a de antes fica até a nova chegar
+        assert folha.pronta is antes and not folha.esperando  # a de antes fica até a nova chegar
 
 
 def test_o_aquecimento_carrega_o_matplotlib_uma_vez_em_partes():

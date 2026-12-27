@@ -39,6 +39,7 @@ DO_FUNDO = {"fundo", "imagem_de_fundo"}
 DA_GRADE = {"linhas", "colunas", "pesos_das_linhas", "pesos_das_colunas", "vao_mm"}
 """Os que na composição livre não contam."""
 NEUTROS_DO_PAINEL = {"travado", "grupo", "oculto"}
+_QUE_PINTAM = tuple(f.name for f in fields(Objeto) if f.name not in ("nome", "travado", "grupo", "oculto"))
 
 
 @dataclass(frozen=True)
@@ -70,7 +71,7 @@ def comparar(antes: Figura, depois: Figura) -> Mudanca | None:
         return None
     retocados, refeitos = paineis
     de_antes = {o.id: o for o in antes.objetos}
-    objetos = {o.id for o in depois.objetos if not o.oculto and _sem_o_que_nao_pinta(o) != _sem_o_que_nao_pinta(de_antes.get(o.id))}  # fmt: skip
+    objetos = {o.id for o in depois.objetos if _pinta_diferente(de_antes.get(o.id), o)}
     mexidos = retocados | refeitos | ({p.id for p in antes.paineis} - {p.id for p in depois.paineis})
     if mexidos:  # a legenda solta mostra as curvas como elas estão
         objetos |= {
@@ -80,9 +81,13 @@ def comparar(antes: Figura, depois: Figura) -> Mudanca | None:
     return Mudanca(frozenset(objetos), frozenset(retocados), frozenset(refeitos), fundo)
 
 
-def _sem_o_que_nao_pinta(o):
-    """O objeto sem o nome, a trava e o grupo (e o que estava oculto conta como ausente)."""
-    return None if o is None or o.oculto else o.com(nome="", travado=False, grupo="")
+def _pinta_diferente(antes: Objeto | None, depois: Objeto) -> bool:
+    """Se o objeto tem outro desenho: o nome, a trava e o grupo não pintam, e o que estava oculto não tinha camada."""
+    if antes is depois or depois.oculto:
+        return False
+    if antes is None or antes.oculto:
+        return True
+    return any(getattr(antes, n) != getattr(depois, n) for n in _QUE_PINTAM)
 
 
 def _dos_paineis(antes: Figura, depois: Figura, livre: bool) -> tuple[set[str], set[str]] | None:
