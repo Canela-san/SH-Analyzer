@@ -319,6 +319,10 @@ QFrame#folha {{ background: {t.elevada}; border: 1px solid {t.borda_forte}; }}
 QFrame#folha QLabel {{ color: {t.texto}; padding: 0; }}
 QFrame#folha QLabel#titulo_da_folha {{ font-weight: 600; }}
 QFrame#folha QLabel[papel="sub"] {{ color: {t.mudo}; }}
+QFrame#barra_do_escolhido {{ background: {t.elevada}; border: 1px solid {t.borda_forte}; border-radius: 9px; }}
+QFrame#barra_do_escolhido > QToolButton {{ background: transparent; border: none; border-radius: 5px; padding: 3px 5px; }}
+QFrame#barra_do_escolhido > QToolButton:hover {{ background: {t.superficie}; }}
+QFrame#barra_do_escolhido > QToolButton:checked {{ background: {_rgba(t.acento, 0.16)}; }}
 QFrame#barra_do_traco {{ background: {t.elevada}; border: 1px solid {t.borda_forte}; border-radius: 8px; }}
 QFrame#barra_do_traco QToolButton {{ background: transparent; border: none; padding: 3px 6px; }}
 QFrame#barra_do_traco QToolButton:hover {{ background: {t.superficie}; }}

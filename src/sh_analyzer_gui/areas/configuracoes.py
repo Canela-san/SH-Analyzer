@@ -668,11 +668,11 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
         self.barra_na_curva.setChecked(preferencias.barra_na_curva())
         self.barra_na_curva.toggled.connect(preferencias.mudar_barra_na_curva)
         formulario.linha(
-            self.tr("Barra ao clicar numa curva"),
+            self.tr("Barra ao lado do que foi clicado"),
             self.barra_na_curva,
             self.tr(
-                "O clique num traço abre, ao lado dele, uma barra pequena com a cor, a espessura, o traço, o desenho e a "
-                "opacidade. Desligada, a aparência se muda só no inspetor."
+                "O clique num traço da Análise ou em qualquer parte de uma figura abre, ao lado, uma barra pequena com as "
+                "edições dele. Desligada, tudo se muda só nas propriedades, à direita."
             ),
             padrao=_Padrao(
                 "barra_na_curva",

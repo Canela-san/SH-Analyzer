@@ -9,6 +9,8 @@ edita na página da figura, sem Qt.
 * ``legenda`` e ``entrada`` (uma linha dela, com o traço em ``chave``);
 * ``anotacao`` (o id em ``chave``) e ``inset``;
 * ``titulo`` (o título do painel, no meio);
+* ``curva`` (o traço em ``chave``): vale pela distância até os ``pontos`` dela, e não pela caixa;
+* ``numeros_x`` e ``numeros_y`` (a faixa dos números de um eixo, entre ele e o nome);
 * ``divisao_linha`` e ``divisao_coluna`` (entre as linhas ou colunas da grade, o número da de baixo ou da direita em
   ``chave``) e ``fundo`` (a borda de baixo da página): uma caixa sem espessura, que a página engrossa.
 
@@ -20,8 +22,10 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
+
+import numpy as np
 
 from .desenho_da_figura import titulo_do_eixo
 
@@ -38,9 +42,12 @@ TIPOS = (
     "nome_y",
     "anotacao",
     "inset",
+    "curva",
     "divisao_linha",
     "divisao_coluna",
     "fundo",
+    "numeros_x",
+    "numeros_y",
     "eixo",
 )
 """Os tipos, na ordem em que o clique os prefere (a entrada antes da legenda, o texto antes do eixo)."""
@@ -48,6 +55,8 @@ EDITAVEIS = ("rotulo", "titulo", "nome_x", "nome_y", "anotacao", "entrada")
 MOVEIS = ("legenda", "rotulo", "nome_x", "nome_y", "anotacao", "inset")
 """Os que as setas do teclado também movem."""
 LINHAS = ("divisao_linha", "divisao_coluna", "fundo")
+DO_PAINEL = ("curva", "numeros_x", "numeros_y", "eixo")
+"""O corpo do painel: o clique escolhe a parte, e o arrasto é o do painel (ou o dos limites dele)."""
 
 
 @dataclass(frozen=True)
@@ -132,11 +141,25 @@ class Elemento:
     texto: str = ""
     eixo: MapaDoEixo | None = None
     editavel: bool = False
+    pontos: np.ndarray | None = field(default=None, compare=False, repr=False)  # a curva: (n, 2) em pixels
 
     @property
     def identidade(self) -> tuple[str, str, str]:
         """O que o acha de novo depois de outro desenho (a caixa muda; o tipo, o painel e a chave não)."""
         return (self.tipo, self.painel, self.chave)
+
+    def distancia(self, px: float, py: float, folga: float) -> float:
+        """Quantos pixels do ponto até a curva (infinito: mais que a ``folga``). Sem ``pontos``, vale a caixa: zero."""
+        if self.pontos is None:
+            return 0.0
+        alvo, a, b = np.array([px, py]), self.pontos[:-1], self.pontos[1:]
+        alcanca = (np.minimum(a, b) <= alvo + folga).all(axis=1) & (np.maximum(a, b) >= alvo - folga).all(axis=1)
+        a, d = a[alcanca], (b - a)[alcanca]
+        if not len(a):
+            return math.inf
+        t = np.clip(((alvo - a) * d).sum(axis=1) / np.maximum((d * d).sum(axis=1), 1e-12), 0.0, 1.0)
+        menor = float(np.hypot(*(a + t[:, None] * d - alvo).T).min())
+        return menor if menor <= folga else math.inf
 
     @property
     def area(self) -> float:
@@ -189,10 +212,17 @@ def mapear(
             for dentro in ax.child_axes:
                 if getattr(dentro, "_sh_e_inset", False):
                     saida.append(Elemento("inset", _caixa(dentro.bbox, altura), id_, str(k), eixo=mapa))
-            saida.extend(_do_texto("nome_y", ax.yaxis.label, regua, id_, mapa, str(k), editavel=len(eixos) == 1))
+            saida.extend(_das_curvas(mpl, ax, altura, id_, mapa))
+            nome = list(_do_texto("nome_y", ax.yaxis.label, regua, id_, mapa, str(k), editavel=len(eixos) == 1))
+            x0, y0, _x1, y1 = mapa.caixa
+            fora = nome[0].caixa[2] if nome else caixas[id_][0] if id_ in caixas else x0
+            saida += [*nome, *_dos_numeros("numeros_y", (fora, y0, x0, y1), id_, mapa, str(k))]
         saida.extend(_do_texto("rotulo", titulo_do_eixo(eixos[0]), regua, id_, mapas[0]))
         saida.extend(_do_texto("titulo", eixos[0].title, regua, id_, mapas[0]))
-        saida.extend(_do_texto("nome_x", eixos[-1].xaxis.label, regua, id_, mapas[-1]))
+        nome = list(_do_texto("nome_x", eixos[-1].xaxis.label, regua, id_, mapas[-1]))
+        x0, _y0, x1, y1 = mapas[-1].caixa
+        fora = nome[0].caixa[1] if nome else caixas[id_][3] if id_ in caixas else y1
+        saida += [*nome, *_dos_numeros("numeros_x", (x0, y1, x1, fora), id_, mapas[-1])]
     saida.extend(_as_divisoes(celulas, grade, caixas, largura, altura))
     saida.append(Elemento("fundo", (0.0, altura, largura, altura)))
     return ordenar(saida)
@@ -222,6 +252,43 @@ def _do_texto(
 ) -> Iterator[Elemento]:
     if texto.get_visible() and texto.get_text():
         yield Elemento(tipo, regua.caixa(texto), id_, chave, texto.get_text(), mapa, editavel=editavel)
+
+
+def _dos_numeros(tipo: str, caixa, id_: str, mapa: MapaDoEixo, chave: str = "") -> Iterator[Elemento]:
+    """A faixa entre o eixo e o nome dele, sem medir cada número (nenhuma, se o nome foi arrastado para dentro)."""
+    x0, y0, x1, y1 = caixa
+    if x1 - x0 >= 1.0 and y1 - y0 >= 1.0:
+        yield Elemento(tipo, caixa, id_, chave, eixo=mapa)
+
+
+def _das_curvas(mpl, ax, altura: float, id_: str, mapa: MapaDoEixo) -> Iterator[Elemento]:
+    """As curvas do eixo e as do gêmeo dele (o y da direita), com os pontos como estão na página."""
+    x0, y0, x1, y1 = mapa.caixa
+    for dono in (a for a in mpl.axes if a.bbox.bounds == ax.bbox.bounds):
+        for linha in dono.lines:
+            traco = getattr(linha, "_sh_traco", None)
+            if traco is None or not linha.get_visible():
+                continue
+            vestido = getattr(linha, "_sh_vestido", None)
+            partes = [linha] if vestido is None or vestido.acima is None else [linha, vestido.acima]
+            with np.errstate(all="ignore"):  # o log de um valor que não é positivo: fica sem ponto
+                pontos = np.concatenate([_em_pixels(p, altura) for p in partes])
+            dentro = pontos[np.isfinite(pontos).all(axis=1)]
+            if not len(dentro):
+                continue
+            (a, b), (c, d) = (
+                np.clip(dentro.min(axis=0), (x0, y0), (x1, y1)),
+                np.clip(dentro.max(axis=0), (x0, y0), (x1, y1)),
+            )
+            nome = str(linha.get_label())
+            yield Elemento("curva", (float(a), float(b), float(c), float(d)), id_, traco, nome, mapa, pontos=pontos)
+
+
+def _em_pixels(linha, altura: float) -> np.ndarray:
+    """Os pontos da linha em pixels da página, de cima para baixo, e um buraco no fim (as partes não se ligam)."""
+    pontos = np.asarray(linha.get_transform().transform(linha.get_xydata()), dtype=float).reshape(-1, 2)
+    pontos[:, 1] = altura - pontos[:, 1]
+    return np.concatenate([pontos, [[np.nan, np.nan]]])
 
 
 def _da_legenda(ax, regua: _Regua, id_: str, k: int, mapa: MapaDoEixo) -> Iterator[Elemento]:

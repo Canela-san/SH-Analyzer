@@ -2,14 +2,17 @@
 que o mouse escolhe; as contas do arrasto (os pixels nas unidades do eixo, os limites arrastados e ampliados, os pesos
 da grade); e o que o arrasto grava, desenhado: a legenda livre, os textos deslocados e os pesos das linhas."""
 
+import math
 from dataclasses import replace
 
+import numpy as np
 import pytest
 from matplotlib.backends.backend_agg import FigureCanvasAgg, RendererAgg
 from sh_analyzer_gui.dados import desenho_da_figura as dd
 from sh_analyzer_gui.dados.anotacoes import Anotacao
-from sh_analyzer_gui.dados.figura import Figura, Inset, Painel
+from sh_analyzer_gui.dados.figura import EstiloDoTraco, Figura, FiguraInvalida, Inset, Painel, usa_o_estudio
 from sh_analyzer_gui.dados.mapa_da_pagina import MapaDoEixo, pesos_arrastados
+from sh_analyzer_gui.dados.retoque import so_retoque
 from test_gui_desenho_da_figura import CORRENTE, TENSAO, Dados, _vista
 
 
@@ -155,3 +158,43 @@ def test_o_que_cada_gesto_grava():
     assert edicao.texto_para_editar(f, nome_x, anotacoes_de) == "Tempo"
     assert edicao.editar_texto(f, nome_x, "Tempo", anotacoes_de) is None
     assert edicao.editar_texto(f, por[("anotacao", "a", "n1")], "vale", anotacoes_de).anotacoes[0].texto == "vale"
+
+
+def test_o_clique_acha_a_curva_e_os_numeros_do_eixo():
+    """FIG-05: a barra é a do que foi clicado. A curva se acha pela distância até ela, e não pela caixa."""
+    _f, pagina = _pagina()
+    por = {(e.tipo, e.painel, e.chave): e for e in pagina.elementos()}
+    curva, eixo = por[("curva", "a", "t0")], por[("eixo", "a", "0")]
+    assert {c for t, p, c in por if t == "curva" and p == "b"} == {"t0", "t1"}
+    # Em cima de um segmento dela, a distância é zero; no meio do vazio, não há curva perto.
+    finitos = curva.pontos[np.isfinite(curva.pontos).all(axis=1)]
+    k = len(finitos) // 3
+    x, y = (finitos[k] + finitos[k + 1]) / 2
+    assert curva.distancia(x, y, 4.0) == pytest.approx(0.0, abs=1e-6)
+    assert curva.distancia(x + 0.0, y + 3.0, 4.0) <= 3.0 and curva.distancia(x, y, 4.0) < 4.0
+    longe = [(px, eixo.caixa[1] + 1.0) for px in np.linspace(eixo.caixa[0], eixo.caixa[2], 40)]
+    assert any(math.isinf(curva.distancia(*p, 2.0)) for p in longe)
+    # Dentro do eixo, e a caixa também.
+    assert eixo.caixa[0] <= curva.caixa[0] <= curva.caixa[2] <= eixo.caixa[2]
+    assert eixo.caixa[1] <= curva.caixa[1] <= curva.caixa[3] <= eixo.caixa[3]
+    # Os números: entre o eixo e o nome dele.
+    xs, ys = por[("numeros_x", "a", "")], por[("numeros_y", "a", "0")]
+    assert xs.caixa[1] == eixo.caixa[3] and xs.caixa[3] <= por[("nome_x", "a", "")].caixa[1]
+    assert ys.caixa[2] == eixo.caixa[0] and ys.caixa[0] >= por[("nome_y", "a", "0")].caixa[2]
+    # Um elemento sem os pontos vale pela caixa inteira.
+    assert eixo.distancia(0.0, 0.0, 1.0) == 0.0
+
+
+def test_a_curva_preenchida_no_painel():
+    """O preenchimento do painel troca o da vista, vai até o zero no tempo, e o retoque não o alcança."""
+    estilo = (("t0", EstiloDoTraco(preencher=True)),)
+    f, pagina = _pagina(tracos=estilo)
+    linha = next(ln for ln in pagina.grupos["a"][0].lines if getattr(ln, "_sh_traco", "") == "t0")
+    areas = [a for a, _de_cima in linha._sh_vestido.areas]
+    assert areas and any(np.isclose(a.get_xy()[:, 1], 0.0).any() for a in areas)
+    sem = f.com(paineis=tuple(replace(p, tracos=()) for p in f.paineis))
+    assert not so_retoque(sem, f)
+    # Só a v1.5 conhece o campo: o projeto sai na versão nova, e volta igual.
+    assert usa_o_estudio(f) and not usa_o_estudio(sem)
+    with pytest.raises(FiguraInvalida):
+        EstiloDoTraco(preencher="sim")

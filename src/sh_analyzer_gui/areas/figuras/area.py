@@ -83,6 +83,7 @@ from ...tema.tokens import CLARO, cor_do_traco
 from ..analise.barra_de_anotacao import amostra_de_cor
 from . import edicao_na_pagina as edicao
 from .barra_de_ferramentas import BarraDeFerramentas
+from .barra_do_escolhido import BarraDoEscolhido
 from .camadas_na_tela import Desenhista, PaginaPronta
 from .conferencia import ConferenciaDaFigura
 from .dados_do_projeto import DadosDoProjeto
@@ -387,6 +388,7 @@ class AreaDeFiguras(QWidget):
         folha.ferramentaMudou.connect(self._ferramenta_mudou)
         self.ferramentas = BarraDeFerramentas(self.itens, self.pagina)
         self.pagina.lugar_das_ferramentas.addWidget(self.ferramentas, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.barra = BarraDoEscolhido(self)
         self._ligar_a_lateral()
         self.pagina.lupaPedida.connect(self.lupa)
         self.pagina.automaticoPedido.connect(self.limites_automaticos)
@@ -1186,7 +1188,8 @@ class AreaDeFiguras(QWidget):
         for t in vista.tracos:
             if t.receita.visivel:
                 cor, tracejado = cor_do_traco(t.receita.tinta, CLARO)
-                tracos.append(TracoDoPainel(t.id, t.receita.nome, cor, tracejado))
+                area = t.receita.aparencia.desenho == "area"
+                tracos.append(TracoDoPainel(t.id, t.receita.nome, cor, tracejado, area))
         return tracos
 
     def anotacoes_do_painel(self, painel: Painel) -> tuple:
@@ -1219,7 +1222,7 @@ class AreaDeFiguras(QWidget):
             return
         aba, campo = edicao.ONDE.get(e.tipo, ("painel", ""))
         self.propriedades.abrir_aba(aba)
-        if e.tipo == "entrada":
+        if e.tipo in ("entrada", "curva"):
             tracos = self.propriedades.secao_dos_tracos.traco
             k = tracos.findData(e.chave)
             if k >= 0 and k != tracos.currentIndex():
@@ -1363,7 +1366,7 @@ class AreaDeFiguras(QWidget):
             )
             voltar.setEnabled(edicao.pode_voltar(figura, e))
             voltar.setToolTip(self.tr("Volta ao automático: o que vem da vista"))
-            if e.tipo == "entrada":
+            if e.tipo in ("entrada", "curva"):
                 self._menu_da_curva(menu, e)
         painel = next((p for p in figura.paineis if p.id == id_do_painel), None)
         vista = (

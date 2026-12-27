@@ -173,7 +173,7 @@ class Vestido:
     def _encher_a_area(self, x: np.ndarray, y: np.ndarray, limite: float | None) -> None:
         a = self.aparencia
         if limite is None or limite <= 0:
-            partes = [(y, 0.0, False)]
+            partes = [(y, min(self.eixo.get_ylim()) if getattr(self.eixo, "_sh_ate_a_borda", False) else 0.0, False)]
         else:
             partes = [
                 (np.clip(y, -limite if a.dos_dois_lados else None, limite), 0.0, False),

@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QSpinBox,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -90,7 +91,12 @@ class SecaoDeExportacao(QFrame):
         self.todos = QCheckBox(self.tr("Todos os pontos"))
         self.todos.setObjectName("todos_os_pontos")
         self.todos.setToolTip(self.tr("Sem a redução pelo M4: cada amostra da janela vira um ponto"))
-        for caixa in (self.texto_editavel, self.rasterizar, self.todos):
+        self.sangria = QCheckBox(self.tr("Com a sangria"))
+        self.sangria.setObjectName("com_a_sangria")
+        self.sangria.setToolTip(
+            self.tr("O arquivo sai maior que a página, com o fundo passando da borda, para a gráfica cortar")
+        )
+        for caixa in (self.texto_editavel, self.rasterizar, self.todos, self.sangria):
             caixa.toggled.connect(self._atualizar)
         self.perfil = QComboBox()
         self.perfil.setObjectName("perfil_da_exportacao")
@@ -184,7 +190,10 @@ class SecaoDeExportacao(QFrame):
         grade.addWidget(self.dpi, 3, 1)
         grade.addWidget(self.texto_editavel, 4, 0, 1, 2)
         grade.addWidget(self.rasterizar, 5, 0, 1, 2)
-        grade.addWidget(self.todos, 6, 0, 1, 2)
+        ultimas = QVBoxLayout()
+        ultimas.addWidget(self.todos)
+        ultimas.addWidget(self.sangria)
+        grade.addLayout(ultimas, 6, 0, 1, 2)
         rotulo_do_perfil = QLabel(self.tr("Perfil"))
         rotulo_do_perfil.setObjectName("rotulo_da_propriedade")
         grade.addWidget(rotulo_do_perfil, 7, 0)
@@ -244,6 +253,9 @@ class SecaoDeExportacao(QFrame):
         if texto:
             self._avisar(texto, "info")
 
+    def _com_a_sangria(self) -> bool:
+        return self.sangria.isChecked() and self.figura is not None and self.figura.sangria_mm > 0
+
     def opcoes(self, conferir: bool = True) -> OpcoesDeExportacao | None:
         """O pedido como está (``None``: um que não vale, com a razão no aviso)."""
         try:
@@ -253,6 +265,7 @@ class SecaoDeExportacao(QFrame):
                 texto_editavel=self.texto_editavel.isChecked(),
                 rasterizar_curvas=self.rasterizar.isChecked(),
                 todos_os_pontos=self.todos.isChecked(),
+                sangria=self._com_a_sangria(),
             )
             if self.figura is not None and conferir:
                 ex.conferir(self.figura, opcoes)
@@ -292,6 +305,7 @@ class SecaoDeExportacao(QFrame):
                         texto_editavel=base.texto_editavel,
                         rasterizar_curvas=base.rasterizar_curvas,
                         todos_os_pontos=base.todos_os_pontos,
+                        sangria=base.sangria,
                     )
                 )
         return saidas
@@ -347,6 +361,7 @@ class SecaoDeExportacao(QFrame):
         f = ex.FORMATOS[self.id_do_formato]
         self.texto_editavel.setVisible(f.id == "svg")
         self.rasterizar.setVisible(f.vetorial and f.id != "pgfplots")
+        self.sangria.setVisible(self.figura is not None and self.figura.sangria_mm > 0)
         pode = self.figura is not None and not self._ocupada
         for botao in (self.exportar, self.copiar, self.empacotar, self.manter, self.exportar_todas):
             botao.setEnabled(pode)

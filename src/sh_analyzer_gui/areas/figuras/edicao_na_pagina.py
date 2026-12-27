@@ -34,6 +34,9 @@ ONDE = {
     "nome_y": ("painel", "nome_do_y"),
     "legenda": ("painel", "legenda_do_painel"),
     "entrada": ("painel", "traco_do_painel"),
+    "curva": ("painel", "traco_do_painel"),
+    "numeros_x": ("painel", "minimo_do_x"),
+    "numeros_y": ("painel", "minimo_do_y"),
     "anotacao": ("painel", "anotacoes_do_painel"),
     "inset": ("painel", "inset_ligado"),
     "divisao_linha": ("figura", "altura_da_figura"),
@@ -251,7 +254,7 @@ def texto_para_editar(figura: Figura, e: Elemento, anotacoes_de: Callable[[Paine
     if e.tipo == "anotacao":
         a = next((b for b in anotacoes_de(painel) if b.id == e.chave), None)
         return a.texto if a is not None else ""
-    if e.tipo == "entrada":
+    if e.tipo in ("entrada", "curva"):
         nome = painel.estilo_do_traco(e.chave).nome
         return nome if nome is not None else e.texto
     return e.texto
@@ -279,7 +282,7 @@ def editar_texto(figura: Figura, e: Elemento, texto: str, anotacoes_de: Callable
             painel=painel,
             anotacoes=tuple(replace(b, texto=texto) if b.id == e.chave else b for b in anotacoes),
         )
-    if e.tipo == "entrada":
+    if e.tipo in ("entrada", "curva"):
         estilo = replace(painel.estilo_do_traco(e.chave), nome=texto)
         return _no_painel(figura, painel.com_estilo_do_traco(e.chave, estilo), "Mudar o nome do traço")
     return None
@@ -335,9 +338,9 @@ def pode_voltar(figura: Figura, e: Elemento) -> bool:
     if e.tipo in DESLOCAVEIS:
         campo = getattr(painel, e.tipo)
         return campo is not None or any(d[0] == e.tipo for d in painel.deslocamentos)
-    if e.tipo == "eixo":
+    if e.tipo in ("eixo", "numeros_x", "numeros_y"):
         return any(v is not None for v in (painel.limites_x, painel.limites_y, painel.prefixo_x, painel.prefixo_y))
-    if e.tipo == "entrada":
+    if e.tipo in ("entrada", "curva"):
         return not painel.estilo_do_traco(e.chave).vazio
     return False
 
@@ -353,10 +356,10 @@ def como_na_vista(figura: Figura, e: Elemento) -> Mudanca | None:
     if e.tipo in DESLOCAVEIS:
         novo = replace(painel, **{e.tipo: None}, deslocamentos=_sem_deslocamento(painel, e.tipo))
         return _no_painel(figura, novo, "O texto automático")
-    if e.tipo == "eixo":
+    if e.tipo in ("eixo", "numeros_x", "numeros_y"):
         novo = replace(painel, limites_x=None, limites_y=None, prefixo_x=None, prefixo_y=None)
         return _no_painel(figura, novo, "Os limites da vista")
-    if e.tipo == "entrada":
+    if e.tipo in ("entrada", "curva"):
         return _no_painel(figura, painel.com_estilo_do_traco(e.chave, fig.EstiloDoTraco()), "O traço como na vista")
     return None
 

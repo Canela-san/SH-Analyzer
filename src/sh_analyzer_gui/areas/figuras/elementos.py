@@ -18,6 +18,7 @@ from PySide6.QtCore import QSize
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
+from ... import idioma
 from ...componentes.basicos import Botao
 from ...dados import figura as fig
 from ...dados.desenho_da_figura import EixosDoPainel
@@ -39,6 +40,7 @@ class TracoDoPainel:
     nome: str
     cor: str
     tracejado: bool = False
+    preenchido: bool = False
 
 
 def _amostra(cor: str) -> QIcon:
@@ -47,13 +49,33 @@ def _amostra(cor: str) -> QIcon:
     return QIcon(imagem)
 
 
+def prefixos_da_unidade(unidade: str) -> dict[int | None, str]:
+    """Os prefixos do SI que um eixo aceita, escritos com a unidade dele (``None``: o automático)."""
+    escritos = {k: f"{PREFIXO_DO_EXPOENTE[k]}{unidade}" if unidade else f"10^{k}" for k in fig.PREFIXOS}
+    return {None: "automático", **escritos}
+
+
+def limites_escritos(
+    minimo: float | None, maximo: float | None, automatico: tuple[float, float] | None
+) -> tuple[float, float] | None:
+    """Os limites de dois campos: a ponta vazia é a do ``automatico``, e as duas vazias são o automático (``None``).
+    ``ValueError``: o fim não passa do começo, ou falta uma ponta e o automático não se sabe."""
+    if minimo is None and maximo is None:
+        return None
+    if automatico is not None:
+        minimo = automatico[0] if minimo is None else minimo
+        maximo = automatico[1] if maximo is None else maximo
+    if minimo is None or maximo is None or not minimo < maximo:
+        raise ValueError((minimo, maximo))
+    return (minimo, maximo)
+
+
 def _prefixos(caixa: QComboBox, unidade: str) -> None:
     caixa.blockSignals(True)
     atual = caixa.currentData()
     caixa.clear()
-    caixa.addItem(caixa.tr("automático"), None)
-    for expoente in fig.PREFIXOS:
-        caixa.addItem(f"{PREFIXO_DO_EXPOENTE[expoente]}{unidade}" if unidade else f"10^{expoente}", expoente)
+    for expoente, nome in prefixos_da_unidade(unidade).items():
+        caixa.addItem(idioma.t(nome), expoente)
     caixa.setCurrentIndex(max(0, caixa.findData(atual)))
     caixa.blockSignals(False)
 
@@ -204,16 +226,12 @@ class SecaoDosEixos(_Painel):
     def _limites(self, eixo: str) -> None:
         a, b = self.minimo[eixo].limite, self.maximo[eixo].limite
         automatico = (self.eixos.x if eixo == "x" else self.eixos.y) if self.eixos is not None else None
-        limites: tuple[float, float] | None = None
-        if a is not None or b is not None:
-            if automatico is not None:
-                a, b = (a if a is not None else automatico[0]), (b if b is not None else automatico[1])
-            if a is None or b is None:
-                return  # sem o automático, falta a outra ponta
-            limites = (a, b)
-            if not limites[0] < limites[1]:
+        try:
+            limites = limites_escritos(a, b, automatico)
+        except ValueError:
+            if automatico is not None or None not in (a, b):  # sem o automático, falta só a outra ponta
                 self.maximo[eixo].marcar_invalido(self.tr("O fim tem de ser maior que o começo"))
-                return
+            return
         campos: dict[str, Any] = {f"limites_{eixo}": limites}
         self._trocar(self.tr("Mudar os limites do {}").format(eixo), **campos)
 
@@ -264,6 +282,13 @@ class SecaoDosTracos(_Painel):
         self.marcador.activated.connect(
             lambda _i: self._mudar(self.tr("Mudar o marcador"), marcador=self.marcador.currentData())
         )
+        self.preencher = QComboBox()
+        self.preencher.setObjectName("preenchimento_do_traco")
+        for valor, nome in ((None, "como na vista"), (True, "até a base"), (False, "sem preenchimento")):
+            self.preencher.addItem(idioma.t(nome), valor)
+        self.preencher.activated.connect(
+            lambda _i: self._mudar(self.tr("Mudar o preenchimento"), preencher=self.preencher.currentData())
+        )
         self.nome = CampoDeTexto()
         self.nome.setObjectName("nome_do_traco")
         self.nome.setToolTip(self.tr("O nome na legenda (aceita a matemática entre $). Vazio: o da vista."))
@@ -281,12 +306,13 @@ class SecaoDosTracos(_Painel):
                 (self.tr("Espessura"), self.espessura),
                 (self.tr("Tracejado"), self.tracejado),
                 (self.tr("Marcador"), self.marcador),
+                (self.tr("Área"), self.preencher),
                 (self.tr("Nome"), self.nome),
                 ("", self.voltar),
                 ("", self.vazio),
             ],
         )
-        for caixa in (self.traco, self.cor, self.tracejado, self.marcador):
+        for caixa in (self.traco, self.cor, self.tracejado, self.marcador, self.preencher):
             caixa.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             caixa.setMinimumContentsLength(6)
         self._coluna(self.quadro)
@@ -320,6 +346,7 @@ class SecaoDosTracos(_Painel):
             self.espessura,
             self.tracejado,
             self.marcador,
+            self.preencher,
             self.nome,
             self.voltar,
         ):
@@ -337,6 +364,7 @@ class SecaoDosTracos(_Painel):
             self.espessura.setValue(e.espessura_pt or 0.0)
             self.tracejado.setCurrentIndex(max(0, self.tracejado.findData(e.tracejado)) if e.tracejado else 0)
             self.marcador.setCurrentIndex(max(0, self.marcador.findData(e.marcador)))
+            self.preencher.setCurrentIndex(self.preencher.findData(e.preencher))
             self.nome.definir(e.nome, t.nome)
             self.voltar.setEnabled(not e.vazio)
         finally:

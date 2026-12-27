@@ -53,6 +53,8 @@ def _desenhar_o_espectro(eixo, plano: _Plano, figura: Figura, textos: dict, suav
     eixo.set_xlim(plano.janela[0] * fator_x, plano.janela[1] * fator_x)
     eixo.set_ylim(*plano.y)
     eixo._sh_eixo = (fator_x, 1.0, True, True)
+    for ax in filter(None, (eixo, direito)):
+        ax._sh_ate_a_borda = True  # um nível em dB não tem zero que sirva de base
     _numeros(eixo, figura.separador_decimal, painel.numeros_y)
     if plano.log:
         eixo.xaxis.set_major_formatter(_numeros_do_log(figura.separador_decimal))
@@ -81,7 +83,7 @@ def _inset_do_espectro(
     painel = plano.painel
     dentro = eixo.inset_axes(inset.posicao)
     eixo._sh_inset = tuple(inset.posicao)  # a legenda automática foge dele
-    dentro._sh_e_inset = True
+    dentro._sh_e_inset = dentro._sh_ate_a_borda = True
     ordem = _ordem_dos_marcadores(painel, [s.traco for s in plano.espectros])
     curvas = []
     for s in plano.espectros:

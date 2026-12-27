@@ -219,8 +219,11 @@ class EstiloDoTraco:
     tracejado: str | None = None  # TRACEJADOS
     marcador: str = ""  # MARCADORES
     nome: str | None = None  # o nome na legenda
+    preencher: bool | None = None  # a área até o zero (no espectro, até a borda de baixo)
 
     def __post_init__(self):
+        if self.preencher is not None:
+            _booleano(self.preencher, "o preenchimento do traço")
         if self.cor is not None:
             object.__setattr__(self, "cor", _cor(self.cor, "o traço"))
         if self.espessura_pt is not None:
@@ -977,6 +980,7 @@ def usa_o_estudio(f: Figura) -> bool:
         or f.sangria_mm
         or f.unidade != "mm"
         or any(p.travado or p.oculto or p.grupo for p in f.paineis)
+        or any(e.preencher is not None for p in f.paineis for _i, e in p.tracos)
         or max(letras) > 72.0
     )
 

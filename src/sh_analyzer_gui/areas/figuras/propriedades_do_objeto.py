@@ -233,6 +233,7 @@ class PropriedadesDoObjeto(QWidget):
             campo = campo_decimal("%", 0.0, 95.0, 1.0)
             campo.setToolTip(self.tr("Cortar: {}").format(nome.lower()))
             campo.setAccessibleName(campo.toolTip())
+            campo.setObjectName("cortar_a_imagem" if not self.corte else f"cortar_a_imagem_{len(self.corte)}")
             campo.valueChanged.connect(self._cortar)
             self.corte.append(campo)
         cortes = QVBoxLayout()

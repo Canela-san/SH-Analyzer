@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable
 
+import numpy as np
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QCursor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QFrame, QLabel, QLineEdit, QVBoxLayout, QWidget
@@ -23,7 +24,7 @@ from ...componentes.esqueleto import VARREDURA_MS, pintar_a_forma_de_um_grafico,
 from ...dados import arrumar
 from ...dados.arrumar import Quadro
 from ...dados.figura import Figura, Painel
-from ...dados.mapa_da_pagina import LINHAS, MOVEIS, TIPOS, Elemento
+from ...dados.mapa_da_pagina import DO_PAINEL, LINHAS, MOVEIS, TIPOS, Elemento
 from ...dados.objetos_da_pagina import DE_TEXTO, Objeto
 from ...modelo.objetos import novo_id
 from ...tema import movimento
@@ -47,6 +48,8 @@ CURSORES = (
     Qt.CursorShape.SizeFDiagCursor,
 )
 """O cursor de esticar em cada direção: 0°, 45°, 90° e 135°."""
+FOLGA_DA_CURVA = 5.0  # px do clique até a curva
+MARCAS_NA_CURVA = 9
 PAPEL, FORMA_NO_PAPEL = "#ffffff", "#e7e9ed"  # a folha em branco: o papel é branco também no tema escuro
 
 
@@ -54,8 +57,9 @@ class _Arrasto:
     """Um arrasto em andamento: o elemento, de onde a mão saiu, o modo ("mover" ou "tamanho", o canto do inset) e
     quanto andou (pixels lógicos), com as guias em que grudou."""
 
-    def __init__(self, elemento: Elemento, origem: QPointF, modo: str):
+    def __init__(self, elemento: Elemento, origem: QPointF, modo: str, clicado: Elemento | None = None):
         self.elemento, self.origem, self.modo = elemento, origem, modo
+        self.clicado = clicado or elemento  # numa curva ou nos números, o que anda é o eixo, e o clique escolhe a parte
         self.andou = False
         self.delta = QPointF()
         self.guias: tuple[list[float], list[float]] = ([], [])
@@ -193,6 +197,7 @@ class Folha(QWidget):
         self.razao = 1.0  # quantos pixels do desenho cabem num pixel lógico
         self.pilha = Pilha()
         self.mao = Mao(self, novo_id)
+        self.clique: QPointF | None = None  # onde o botão desceu por último
         self.modo_dos_dados = ""  # na composição livre, o painel em que arrastar anda com os limites
         self.em_edicao = ""  # o objeto cujo texto está no editor: a camada dele não aparece
         self.suporte: QWidget | None = None  # o que fica em volta, com as alças que passam da página
@@ -399,9 +404,24 @@ class Folha(QWidget):
         return next((i for i in self.caixas if (r := self.caixa(i)) is not None and r.contains(ponto)), None)
 
     def elemento_em(self, x: float, y: float, tipos=None) -> Elemento | None:
-        """O elemento de um painel no ponto; os de um item da mão, por baixo de outro, não contam."""
-        ponto = QPointF(x, y)
+        """O elemento de um painel no ponto; os de um item da mão, por baixo de outro, não contam. De várias curvas perto
+        dele, a mais perto."""
+        ponto, f = QPointF(x, y), self._fator()
+        curvas = [
+            (d, -k, e)
+            for k, e in enumerate(self.elementos)
+            if e.tipo == "curva"
+            and self.retangulo(e)
+            .adjusted(-FOLGA_DA_CURVA, -FOLGA_DA_CURVA, FOLGA_DA_CURVA, FOLGA_DA_CURVA)
+            .contains(ponto)
+            and (d := e.distancia(x / f, y / f, FOLGA_DA_CURVA / f)) < math.inf
+        ]
+        curva = min(curvas, key=lambda c: c[:2])[2] if curvas else None
         for e in self.elementos:
+            if e.tipo == "curva":
+                if e is curva and (tipos is None or "curva" in tipos):
+                    return e
+                continue
             if tipos is not None and e.tipo not in tipos:
                 continue
             r = self.retangulo(e)
@@ -465,7 +485,7 @@ class Folha(QWidget):
             return
         p.setPen(QPen(acento, 1.5))
         self._contornar(p, self.elemento)
-        if self.elemento.tipo not in LINHAS:
+        if self.elemento.tipo not in (*LINHAS, "curva", "numeros_x", "numeros_y"):
             p.setBrush(QColor("#ffffff"))
             r = self.retangulo(self.elemento).adjusted(-2, -2, 2, 2)
             meia, alca = QPointF(TAMANHO_DA_ALCA / 2, TAMANHO_DA_ALCA / 2), QSize(TAMANHO_DA_ALCA, TAMANHO_DA_ALCA)
@@ -526,13 +546,27 @@ class Folha(QWidget):
 
     def _contornar(self, p: QPainter, e: Elemento) -> None:
         r = self.retangulo(e)
-        if e.tipo in LINHAS:
+        if e.tipo == "curva":
+            self._marcar_a_curva(p, e)
+        elif e.tipo in LINHAS:
             p.drawLine(
                 QPointF(r.left(), min(r.top(), self.height() - 1.0)),
                 QPointF(r.right(), min(r.bottom(), self.height() - 1.0)),
             )
         else:
             p.drawRect(r.adjusted(-2, -2, 2, 2))
+
+    def _marcar_a_curva(self, p: QPainter, e: Elemento) -> None:
+        """Umas marcas ao longo da curva, em vez de um contorno por cima dela."""
+        if e.pontos is None or e.eixo is None:
+            return
+        (x0, y0, x1, y1), pontos, f = e.eixo.caixa, e.pontos, self._fator()
+        x, y = pontos[:, 0], pontos[:, 1]
+        dentro = pontos[(x >= x0) & (x <= x1) & (y >= y0) & (y <= y1)]
+        p.setBrush(QColor("#ffffff"))
+        meia = TAMANHO_DA_ALCA / 2
+        for k in np.linspace(0, len(dentro) - 1, min(MARCAS_NA_CURVA, len(dentro))).astype(int):
+            p.drawRect(QRectF(dentro[k, 0] * f - meia, dentro[k, 1] * f - meia, TAMANHO_DA_ALCA, TAMANHO_DA_ALCA))
 
     def _pintar_o_arrasto(self, p: QPainter, a: _Arrasto, acento: QColor) -> None:
         e, d = a.elemento, a.delta
@@ -611,7 +645,7 @@ class Folha(QWidget):
     def _da_mao(self, ponto: QPointF, e: Elemento | None):
         """O elemento que fica com o gesto, e não a mão: o que está dentro de um painel. Na composição livre, os dados e as
         margens de um painel são dele inteiro."""
-        if e is None or (self.prancheta and e.tipo == "eixo" and e.painel != self.modo_dos_dados):
+        if e is None or (self.prancheta and e.tipo in DO_PAINEL and e.painel != self.modo_dos_dados):
             return None
         return e
 
@@ -623,6 +657,7 @@ class Folha(QWidget):
             super().mousePressEvent(evento)
             return
         self.setFocus(Qt.FocusReason.MouseFocusReason)
+        self.clique = ponto
         e = self.elemento_em(ponto.x(), ponto.y())
         if self.modo_dos_dados and (e is None or e.painel != self.modo_dos_dados):
             self.entrar_nos_dados("")
@@ -646,16 +681,30 @@ class Folha(QWidget):
                 self.clicado.emit(eixo.painel)
                 return
         if e is not None:
-            self._arrasto = _Arrasto(e, ponto, "tamanho" if self._no_canto_do_inset(e, ponto) else "mover")
+            modo = "tamanho" if self._no_canto_do_inset(e, ponto) else "mover"
+            self._arrasto = _Arrasto(self._corpo(e), ponto, modo, e)
         elif id_ is not None:
             self.clicado.emit(id_)
 
     def clicou_no_item(self, id_: str, ponto: QPointF) -> None:
         """O clique (sem arrastar) num item da mão: num painel, também a parte dele que está ali."""
         if id_ in self.caixas:
-            self.escolher_elemento(self.elemento_em(ponto.x(), ponto.y(), tipos=("eixo",)))
+            self.escolher_elemento(self.elemento_em(ponto.x(), ponto.y(), tipos=DO_PAINEL))
             self.clicado.emit(id_)
         self.itemClicado.emit(id_)
+
+    def _corpo(self, e: Elemento) -> Elemento:
+        """O eixo de uma curva ou dos números dele; qualquer outro elemento é ele mesmo."""
+        if e.tipo not in DO_PAINEL or e.eixo is None:
+            return e
+        iguais = (o for o in self.elementos if o.tipo == "eixo" and o.painel == e.painel and o.eixo == e.eixo)
+        return next(iguais, e)
+
+    @property
+    def arrastando(self) -> bool:
+        """Se um elemento, um painel ou a lupa está sendo arrastado."""
+        andou = self._arrasto is not None and self._arrasto.andou
+        return andou or self._lupa is not None or self._painel_em is not None
 
     def entrar_nos_dados(self, id_: str) -> None:
         """Na composição livre, arrastar passa a andar com os limites do painel ``id_`` (``""``: sai)."""
@@ -694,7 +743,11 @@ class Folha(QWidget):
             if e.tipo == "eixo" and e.eixo is not None:
                 if not (e.eixo.arrasta_x or e.eixo.arrasta_y):
                     return
-                d = QPointF(d.x() if e.eixo.arrasta_x else 0.0, d.y() if e.eixo.arrasta_y else 0.0)
+                no_x, no_y = (
+                    a.clicado.tipo != "numeros_y",
+                    a.clicado.tipo != "numeros_x",
+                )  # nos números, só o eixo deles
+                d = QPointF(d.x() if e.eixo.arrasta_x and no_x else 0.0, d.y() if e.eixo.arrasta_y and no_y else 0.0)
             elif e.tipo in ("divisao_linha", "fundo"):
                 d = QPointF(0.0, d.y())
             elif e.tipo == "divisao_coluna":
@@ -752,6 +805,8 @@ class Folha(QWidget):
             return Qt.CursorShape.SizeHorCursor
         if self._no_canto_do_inset(e, ponto):
             return Qt.CursorShape.SizeFDiagCursor
+        if e.tipo in ("curva", "numeros_x", "numeros_y"):
+            return Qt.CursorShape.PointingHandCursor
         if e.tipo == "eixo":
             arrasta = e.eixo is not None and (e.eixo.arrasta_x or e.eixo.arrasta_y)
             return Qt.CursorShape.OpenHandCursor if arrasta else Qt.CursorShape.PointingHandCursor
@@ -790,7 +845,7 @@ class Folha(QWidget):
         a, self._arrasto = self._arrasto, None
         if a is not None and evento.button() == Qt.MouseButton.LeftButton:
             if not a.andou:
-                self.escolher_elemento(a.elemento)
+                self.escolher_elemento(a.clicado)
             else:
                 f = self._fator()
                 self.elemento = a.elemento if a.elemento.tipo not in LINHAS else None
@@ -819,9 +874,9 @@ class Folha(QWidget):
             self.elemento = e
             self.editar(e)
             return
-        if e is not None and e.tipo == "eixo" and e.eixo is not None:
+        if e is not None and e.tipo in DO_PAINEL and e.eixo is not None:
             self._arrasto = None
-            self.automaticoPedido.emit(e)
+            self.automaticoPedido.emit(self._corpo(e))
             return
         super().mouseDoubleClickEvent(evento)
 
@@ -938,7 +993,7 @@ class Folha(QWidget):
         onde: list[tuple[tuple, Elemento | str]] = [
             ((e.caixa[1] * self._fator() // 40, e.caixa[0] * self._fator(), TIPOS.index(e.tipo)), e)
             for e in self.elementos
-            if e.tipo not in LINHAS and not (self.prancheta and e.tipo == "eixo")
+            if e.tipo not in (*LINHAS, "curva", "numeros_x", "numeros_y") and not (self.prancheta and e.tipo == "eixo")
         ]
         figura = self._figura
         for id_, q in self.quadros(figura).items() if figura is not None else ():

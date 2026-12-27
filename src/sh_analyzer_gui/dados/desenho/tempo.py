@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from ..aparencia_do_traco import AparenciaDoTraco
@@ -48,6 +49,8 @@ def _plotar(
     if da_paleta is not None:
         cor = da_paleta[0]
     aparencia = aparencia or AparenciaDoTraco()
+    if e.preencher is not None and e.preencher != (aparencia.desenho == "area"):
+        aparencia = replace(aparencia, desenho="area" if e.preencher else "linha")
     base = _rc_da_linha()
     herdado = estilo_do_traco(aparencia, base)
     tracejado_padrao = herdado.pop("linestyle", "--" if tracejado else "-")

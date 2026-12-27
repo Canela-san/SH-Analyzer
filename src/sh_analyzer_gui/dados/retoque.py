@@ -4,7 +4,7 @@ só no que o retoque sabe trocar muda os artistas e só rasteriza (o leiaute, os
 
 **O que o retoque troca** (:data:`CAMPOS`), painel a painel:
 
-* o estilo dos traços (a cor, a espessura, o tracejado e o nome na legenda; o marcador não): nas linhas do painel,
+* o estilo dos traços (a cor, a espessura, o tracejado e o nome na legenda; o marcador e o preenchimento não): nas linhas do painel,
   no inset e na legenda;
 * a legenda, de um canto a outro, para o "livre" (o arrasto) ou a automática: fora do eixo ou sem ela, o leiaute
   muda, e a página é desenhada de novo;
@@ -56,7 +56,10 @@ def painel_so_retoque(a: Painel, d: Painel, neutros: Collection[str] = ()) -> bo
     if a.legenda != d.legenda and not (a.legenda in LEGENDAS_DO_RETOQUE and d.legenda in LEGENDAS_DO_RETOQUE):
         return False
     ids = {i for i, _e in a.tracos} | {i for i, _e in d.tracos}
-    return all(a.estilo_do_traco(i).marcador == d.estilo_do_traco(i).marcador for i in ids)
+    return all(
+        (antes.marcador, antes.preencher) == (depois.marcador, depois.preencher)
+        for antes, depois in ((a.estilo_do_traco(i), d.estilo_do_traco(i)) for i in ids)
+    )
 
 
 def retocar(pagina: PaginaDesenhada, antes: Figura, depois: Figura) -> bool:
