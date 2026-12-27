@@ -23,7 +23,10 @@ resultados.
   os painéis, a legenda única, os textos livres, a composição livre (``livre``) e o arquivo mantido exportado
   (``mantida``); nas anotações, as escondidas, os grupos e a medida (o
   tipo ``medida``, com a medida e o traço). Um projeto sem eles é igual ao da 8; o aplicativo da 8 recusa o da 9 (em
-  vez de perder os campos que não conhece ao salvar).
+  vez de perder os campos que não conhece ao salvar). A 10 (o estúdio das Figuras, docs/plan-v1.5.md, 5): os objetos
+  livres (``objetos``: ``dados/objetos_da_pagina.py``), a ordem das camadas, a página de tamanho próprio, o fundo, as
+  margens, a sangria e os painéis travados, ocultos ou em grupo. Um projeto que não usa nada disso sai como 9, e abre nas
+  versões 1.4. Os textos livres da 9 viram objetos ao abrir.
 * **As fontes** vão pelo caminho relativo à pasta do projeto (a pasta inteira pode mudar de lugar), pelo absoluto (o
   projeto pode mudar sem os dados) e pela identidade das amostras: o CRC do cabeçalho v9 e o tamanho. Se os dois
   caminhos falham, :func:`localizar_fonte` procura pelo CRC (PD-06). Uma captura sem o cabeçalho guarda a taxa e os
@@ -57,7 +60,9 @@ from .figura import Figura, FiguraInvalida
 from .receita import ReceitaDoTraco, ReceitaInvalida
 
 FORMATO = "sh-analyzer-projeto"
-VERSAO = 9
+VERSAO = 10
+VERSAO_SEM_O_ESTUDIO = 9
+"""A versão escrita quando nenhuma figura usa o estúdio: o projeto continua abrindo na v1.4."""
 EXTENSAO = ".shproj"
 SUFIXO_AUTOMATICO = "~"
 TIPOS_DE_VISTA = tipos_de_vista.IDS
@@ -162,7 +167,7 @@ def recuperacao_pendente(caminho: Path) -> Path | None:
 def para_dict(projeto: ProjetoSalvo) -> dict:
     return {
         "formato": FORMATO,
-        "versao": VERSAO,
+        "versao": VERSAO if any(fig.usa_o_estudio(f) for f in projeto.figuras) else VERSAO_SEM_O_ESTUDIO,
         "aplicativo": projeto.versao_do_aplicativo,
         "fontes": [_fonte_para_dict(f) for f in projeto.fontes],
         "vistas": [_vista_para_dict(v) for v in projeto.vistas],

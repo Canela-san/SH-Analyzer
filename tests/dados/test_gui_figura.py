@@ -24,12 +24,18 @@ def test_os_modelos_de_pagina():
         "fapesp": 210.0 - 30.0 - 20.0,
         "slide": 254.0,
         "poster": 841.0,
+        "a4": 210.0,
+        "a3": 297.0,
+        "a2": 420.0,
+        "a1": 594.0,
+        "a0": 841.0,
+        "banner": 900.0,
     }
     slide, poster = fig.modelo("slide"), fig.modelo("poster")
     assert slide.altura_mm / slide.largura_mm == pytest.approx(9 / 16) and poster.altura_maxima_mm == 1189.0
     assert fig.modelo("ieee_1").estilo.familia == "STIX" and slide.estilo.familia == "Inter"
     with pytest.raises(FiguraInvalida, match="modelo de página desconhecido"):
-        fig.modelo("a4")
+        fig.modelo("a9")
 
 
 def test_a_figura_nova_e_os_rotulos():
@@ -72,7 +78,7 @@ def test_a_figura_nova_e_os_rotulos():
         (lambda: Painel("p", limites_x=(2.0, 1.0)), "o primeiro menor"),
         (lambda: Painel("p", linha=-1), "linha inválido"),
         (lambda: Estilo("Comic Sans"), "família de letra desconhecida"),
-        (lambda: Estilo(texto_pt=2), "fora de 4 a 72"),
+        (lambda: Estilo(texto_pt=2), "fora de 4 a 400"),
         (lambda: Estilo(linha_pt=0), "fora de 0.1 a 10"),
     ],
 )
@@ -105,7 +111,7 @@ def _com_figuras() -> arq.ProjetoSalvo:
 def test_a_figura_vai_e_volta_pelo_projeto():
     p = _com_figuras()
     dados = json.loads(json.dumps(arq.para_dict(p)))
-    assert dados["versao"] == arq.VERSAO and [f["id"] for f in dados["figuras"]] == ["fig1", "fig2"]
+    assert dados["versao"] == arq.VERSAO_SEM_O_ESTUDIO and [f["id"] for f in dados["figuras"]] == ["fig1", "fig2"]
     assert arq.de_dict(dados) == p
     # Um estilo salvo pela metade completa com o do modelo de página.
     dados["figuras"][1]["estilo"] = {"familia": "STIX"}
@@ -128,7 +134,7 @@ def test_um_projeto_da_versao_4_abre_sem_figuras():
             lambda d: d["figuras"][0]["paineis"][1]["congelado"]["tracos"][0].update(fonte="f9"),
             "o traço 1 de a vista congelada de o painel 2 de a figura 1 aponta para uma fonte",
         ),
-        (lambda d: d["figuras"][0]["estilo"].update(texto_pt="grande"), "fora de 4 a 72"),
+        (lambda d: d["figuras"][0]["estilo"].update(texto_pt="grande"), "fora de 4 a 400"),
         (lambda d: d.update(figuras={}), "as figuras não são uma lista"),
     ],
 )

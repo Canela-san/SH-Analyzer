@@ -24,8 +24,9 @@ desenho (que é a F5.2, com o Matplotlib).
 * **Os textos e a legenda** (docs/gui-melhorias.md, 5.4): o título do painel (no meio, além do rótulo à esquerda), o
   estilo de um texto só (``estilos_dos_textos``: o tamanho e o peso do rótulo, do título ou do nome de um eixo), a
   legenda com as colunas, a moldura, o fundo, a ordem e as entradas escondidas, e, na figura, a legenda única
-  (embaixo, fora dos painéis) e os textos livres (:class:`TextoLivre`: na fração da página, com a seta opcional, a
-  nota de rodapé ou a seta entre dois painéis).
+  (embaixo, fora dos painéis).
+* **O estúdio** (docs/plan-v1.5.md, 5): a página de qualquer tamanho, com o fundo, as margens e a sangria; os objetos
+  livres (``objetos_da_pagina.py``: textos, formas, imagens…) e a ordem das camadas, uma só para os painéis e os objetos.
 
 **No arquivo de projeto** (``dados/projeto.py``, a versão 5) a figura vai por :func:`para_dict` e volta por
 :func:`de_dict`; a vista congelada é escrita e lida pelo próprio ``projeto.py`` (os dois parâmetros que ele passa),
@@ -40,6 +41,13 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields, replace
 from typing import TYPE_CHECKING, Any
 
+from . import objetos_da_pagina as objs
+from .objetos_da_pagina import Objeto
+from .valores_da_figura import ESPESSURA_PT, TAMANHO_PT, FiguraInvalida, numeros
+from .valores_da_figura import booleano as _booleano
+from .valores_da_figura import cor_em_hexa as _cor
+from .valores_da_figura import no_intervalo as _no_intervalo
+
 if TYPE_CHECKING:
     from .projeto import VistaSalva
 
@@ -51,8 +59,12 @@ FAMILIAS_QUE_SAIRAM = {"IBM Plex Sans": "Inter"}
 """As famílias que o aplicativo deixou de embutir (VIS-08, v1.2) e a que as substitui ao abrir um projeto antigo."""
 GRADE_MAXIMA = 6
 ALTURA_MINIMA_MM = 20.0
-TAMANHO_PT = (4.0, 72.0)
-ESPESSURA_PT = (0.1, 10.0)
+LARGURA_MM = (5.0, 5000.0)
+"""A largura de uma página de tamanho próprio (e a altura máxima dela)."""
+UNIDADES_DA_PAGINA = {"mm": 1.0, "cm": 10.0, "pol": 25.4, "px": 25.4 / 96.0}
+"""As unidades em que o tamanho da página se escreve, em mm (o pixel é o de 96 por polegada)."""
+MARGEM_MM = (0.0, 500.0)
+SANGRIA_MM = (0.0, 50.0)
 TRACEJADOS = {"-": "contínuo", "--": "tracejado", ":": "pontilhado", "-.": "traço e ponto"}
 ESCALAS = {"": "como na vista", "linear": "linear", "log": "logarítmica"}
 NUMEROS = {
@@ -151,31 +163,6 @@ CANTOS = {
 """Os cantos do painel em que o inset fica."""
 TAMANHO_DO_INSET = (0.2, 0.7)
 """O lado do inset, em fração do eixo."""
-
-
-class FiguraInvalida(ValueError):
-    """Uma figura, um painel ou um estilo que não vale (a mensagem diz por quê)."""
-
-
-def _no_intervalo(valor, intervalo: tuple[float, float], o_que: str) -> float:
-    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not intervalo[0] <= valor <= intervalo[1]:
-        raise FiguraInvalida(f"{o_que} fora de {intervalo[0]:g} a {intervalo[1]:g}: {valor!r}")
-    return float(valor)
-
-
-def _booleano(valor, o_que: str) -> bool:
-    if not isinstance(valor, bool):
-        raise FiguraInvalida(f"{o_que} tem de ser verdadeiro ou falso: {valor!r}")
-    return valor
-
-
-def _cor(valor, o_que: str) -> str:
-    """Uma cor ``#rrggbb`` (em minúsculas)."""
-    if not (
-        isinstance(valor, str) and len(valor) == 7 and valor[0] == "#" and all(c in string.hexdigits for c in valor[1:])
-    ):
-        raise FiguraInvalida(f"{o_que}: cor inválida {valor!r} (use #rrggbb)")
-    return valor.lower()
 
 
 @dataclass(frozen=True)
@@ -320,6 +307,7 @@ class ModeloDePagina:
     altura_mm: float
     altura_maxima_mm: float
     estilo: Estilo = field(default_factory=Estilo)
+    livre: bool = False  # a figura nasce na composição livre (as folhas e os pôsteres), e não na grade
 
 
 _SERIFA = Estilo()
@@ -331,6 +319,22 @@ _POSTER = Estilo(
     "Inter", texto_pt=28.0, marcas_pt=24.0, rotulo_do_painel_pt=32.0, linha_pt=3.0, eixo_pt=1.5, legenda_pt=28.0
 )
 
+
+def _letras(texto_pt: float) -> Estilo:
+    """O estilo de uma folha: as letras e as linhas na proporção do tamanho em que ela se lê."""
+    return Estilo(
+        "Inter",
+        texto_pt=texto_pt,
+        marcas_pt=round(texto_pt * 0.86, 1),
+        rotulo_do_painel_pt=round(texto_pt * 1.15, 1),
+        linha_pt=round(texto_pt * 0.11, 2),
+        eixo_pt=round(texto_pt * 0.055, 2),
+        legenda_pt=texto_pt,
+    )
+
+
+MODELOS_DE_ANTES = ("ieee_1", "ieee_2", "elsevier_1", "elsevier_15", "elsevier_2", "fapesp", "slide", "poster")
+"""Os que as versões até a 1.4 conhecem (:func:`usa_o_estudio`)."""
 MODELOS: tuple[ModeloDePagina, ...] = (
     ModeloDePagina("ieee_1", "IEEE, 1 coluna", 88.0, 66.0, 230.0, _SERIFA),
     ModeloDePagina("ieee_2", "IEEE, 2 colunas", 181.0, 90.0, 230.0, _SERIFA),
@@ -340,6 +344,12 @@ MODELOS: tuple[ModeloDePagina, ...] = (
     ModeloDePagina("fapesp", "Relatório FAPESP (A4, margens da ABNT)", 160.0, 100.0, 247.0, _RELATORIO),
     ModeloDePagina("slide", "Slide 16:9", 254.0, 142.875, 142.875, _SLIDE),
     ModeloDePagina("poster", "Pôster A0", 841.0, 500.0, 1189.0, _POSTER),
+    ModeloDePagina("a4", "Folha A4", 210.0, 297.0, 297.0, _letras(11.0), True),
+    ModeloDePagina("a3", "Folha A3", 297.0, 420.0, 420.0, _letras(14.0), True),
+    ModeloDePagina("a2", "Folha A2", 420.0, 594.0, 594.0, _letras(18.0), True),
+    ModeloDePagina("a1", "Folha A1", 594.0, 841.0, 841.0, _letras(24.0), True),
+    ModeloDePagina("a0", "Folha A0", 841.0, 1189.0, 1189.0, _letras(32.0), True),
+    ModeloDePagina("banner", "Banner 90 × 120 cm", 900.0, 1200.0, 1200.0, _letras(34.0), True),
 )
 """Os modelos de página (docs/gui-plan.md, 10.1). O relatório usa a largura do texto (A4 menos 3 + 2 cm de margem)."""
 
@@ -393,6 +403,9 @@ class Painel:
     imagem: str = ""  # o painel de imagem: o arquivo (a foto da bancada, o esquema), sem vista
     caixa: tuple[float, float, float, float] | None = None  # na composição livre: (x, y, largura, altura) da área
     # dos dados, em fração da página, o y de cima para baixo (None: a da célula)
+    travado: bool = False  # na página livre: não se move nem muda de tamanho
+    oculto: bool = False  # não aparece, nem na exportação
+    grupo: str = ""  # os itens de mesmo grupo se escolhem e andam juntos
 
     def __post_init__(self):
         """Confere e normaliza, nesta ordem: o conteúdo (o id, o título, a imagem, a caixa), os estilos dos textos, a
@@ -409,6 +422,10 @@ class Painel:
             raise FiguraInvalida("um painel sem id")
         if not isinstance(self.titulo, str):
             raise FiguraInvalida(f"o painel {self.id}: título inválido {self.titulo!r}")
+        _booleano(self.travado, f"o painel {self.id}: travado")
+        _booleano(self.oculto, f"o painel {self.id}: oculto")
+        if not isinstance(self.grupo, str):
+            raise FiguraInvalida(f"o painel {self.id}: grupo inválido {self.grupo!r}")
         if not isinstance(self.imagem, str):
             raise FiguraInvalida(f"o painel {self.id}: a imagem é o caminho de um arquivo: {self.imagem!r}")
         if self.imagem and (self.vista is not None or self.congelado is not None):
@@ -435,9 +452,13 @@ class Painel:
                 tamanho = float(tamanho)
             except (TypeError, ValueError):
                 raise FiguraInvalida(f"o painel {self.id}: estilo de texto inválido {item!r}") from None
-            if nome not in TEXTOS_COM_ESTILO or peso not in PESOS or not (tamanho == 0 or 4.0 <= tamanho <= 72.0):
+            if (
+                nome not in TEXTOS_COM_ESTILO
+                or peso not in PESOS
+                or not (tamanho == 0 or TAMANHO_PT[0] <= tamanho <= TAMANHO_PT[1])
+            ):
                 raise FiguraInvalida(
-                    f"o painel {self.id}: estilo de texto inválido {item!r} (o tamanho de 4 a 72 pt, ou 0)"
+                    f"o painel {self.id}: estilo de texto inválido {item!r} (o tamanho de 4 a 400 pt, ou 0)"
                 )
             if tamanho or peso:
                 estilos[nome] = (round(tamanho, 2), peso)
@@ -576,44 +597,6 @@ class ExportacaoMantida:
 
 
 @dataclass(frozen=True)
-class TextoLivre:
-    """Um texto da figura fora dos eixos (a nota de rodapé, a seta entre dois painéis): ``x`` e ``y`` na fração da
-    página (de baixo, à esquerda), o tamanho (0: o do texto da figura), o negrito, a cor (vazia: o preto) e a ponta
-    da seta (``seta``, na fração da página; ``None``: sem seta)."""
-
-    id: str
-    texto: str
-    x: float = 0.5
-    y: float = 0.03
-    tamanho_pt: float = 0.0
-    negrito: bool = False
-    cor: str = ""
-    seta: tuple[float, float] | None = None
-
-    def __post_init__(self):
-        if not self.id or not isinstance(self.texto, str):
-            raise FiguraInvalida(f"texto livre inválido: {self.id!r}")
-        for nome in ("x", "y"):
-            object.__setattr__(self, nome, _no_intervalo(getattr(self, nome), (-0.2, 1.2), f"o {nome} do texto livre"))
-        tamanho = float(self.tamanho_pt)
-        if tamanho and not 4.0 <= tamanho <= 72.0:
-            raise FiguraInvalida("o tamanho do texto livre vai de 4 a 72 pt (0: o da figura)")
-        object.__setattr__(self, "tamanho_pt", tamanho)
-        _booleano(self.negrito, "o negrito do texto livre")
-        if self.cor:
-            object.__setattr__(self, "cor", _cor(self.cor, "a cor do texto livre"))
-        if self.seta is not None:
-            try:
-                sx, sy = (float(v) for v in self.seta)
-            except (TypeError, ValueError):
-                raise FiguraInvalida(f"a seta do texto livre é inválida: {self.seta!r}") from None
-            object.__setattr__(self, "seta", (min(max(sx, -0.2), 1.2), min(max(sy, -0.2), 1.2)))
-
-    def com(self, **mudancas) -> TextoLivre:
-        return replace(self, **mudancas)
-
-
-@dataclass(frozen=True)
 class Figura:
     """Uma figura do projeto (o módulo diz o que é cada parte)."""
 
@@ -632,9 +615,16 @@ class Figura:
     pesos_das_linhas: tuple[float, ...] = ()  # a altura relativa de cada linha da grade (vazio: iguais)
     pesos_das_colunas: tuple[float, ...] = ()  # a largura relativa de cada coluna
     legenda_unica: bool = False  # uma legenda para a figura inteira, embaixo, fora dos painéis
-    textos: tuple[TextoLivre, ...] = ()  # os textos livres, fora dos eixos
+    objetos: tuple[Objeto, ...] = ()  # os objetos livres (``objetos_da_pagina.py``)
     vao_mm: float | None = None  # o vão entre os painéis (None: o padrão, ~2 % da página)
     livre: bool = False  # a composição livre (a prancheta): cada painel na caixa dele
+    ordem: tuple[str, ...] = ()  # os painéis e os objetos, do fundo para a frente (vazio: os painéis, e os objetos)
+    largura_propria_mm: float | None = None  # None: a do modelo de página
+    fundo: str = ""  # a cor da página (vazia: branca)
+    imagem_de_fundo: str = ""  # o arquivo de uma imagem que cobre a página
+    margens_mm: tuple[float, float, float, float] | tuple[()] = ()  # as guias: esquerda, cima, direita, baixo
+    sangria_mm: float = 0.0  # quanto o fundo passa da página, para o corte da gráfica
+    unidade: str = "mm"  # UNIDADES_DA_PAGINA: a dos campos de tamanho
 
     def __post_init__(self):
         """Confere e normaliza, nesta ordem: os pesos da grade, o id, as opções, o nome, a página (a altura e o
@@ -650,6 +640,7 @@ class Figura:
             raise FiguraInvalida(f"idioma desconhecido: {self.idioma!r} (use {', '.join(IDIOMAS)})")
         self._conferir_a_grade()
         self._conferir_os_paineis()
+        self._conferir_os_objetos()
 
     def _normalizar_os_pesos(self) -> None:
         """Os pesos de cada linha e coluna da grade: vazios (o padrão) se a grade mudou ou se são todos iguais."""
@@ -672,26 +663,35 @@ class Figura:
             object.__setattr__(
                 self, "vao_mm", _no_intervalo(self.vao_mm, VAO_MM, f"o vão da figura {self.nome!r} (mm)")
             )
-        if not all(isinstance(t, TextoLivre) for t in self.textos) or len({t.id for t in self.textos}) != len(
-            self.textos
-        ):
-            raise FiguraInvalida(f"os textos livres da figura {self.nome!r} são inválidos")
-        object.__setattr__(self, "textos", tuple(self.textos))
         if self.mantida is not None and not isinstance(self.mantida, ExportacaoMantida):
             raise FiguraInvalida(f"a exportação mantida da figura {self.nome!r} é inválida")
 
     def _aplicar_a_pagina(self) -> None:
         """A altura (a do modelo, se não houver) dentro dos limites da página, e o estilo do modelo, se não houver."""
         pagina = modelo(self.modelo)
+        if self.largura_propria_mm is not None:
+            largura = _no_intervalo(self.largura_propria_mm, LARGURA_MM, f"a largura da figura {self.nome!r} (mm)")
+            object.__setattr__(self, "largura_propria_mm", None if largura == pagina.largura_mm else largura)
         if self.altura_mm is None:
             object.__setattr__(self, "altura_mm", pagina.altura_mm)
+        limites = (self.altura_minima_mm, self.altura_maxima_mm)
         object.__setattr__(
-            self,
-            "altura_mm",
-            _no_intervalo(
-                self.altura_mm, (ALTURA_MINIMA_MM, pagina.altura_maxima_mm), f"a altura da figura {self.nome!r} (mm)"
-            ),
+            self, "altura_mm", _no_intervalo(self.altura_mm, limites, f"a altura da figura {self.nome!r} (mm)")
         )
+        if self.fundo:
+            object.__setattr__(self, "fundo", _cor(self.fundo, "o fundo da página"))
+        if self.fundo == "#ffffff":
+            object.__setattr__(self, "fundo", "")
+        if not isinstance(self.imagem_de_fundo, str):
+            raise FiguraInvalida(f"a imagem de fundo é o caminho de um arquivo: {self.imagem_de_fundo!r}")
+        if self.margens_mm:
+            margens = numeros(self.margens_mm, 4, "as margens da página")
+            for m in margens:
+                _no_intervalo(m, MARGEM_MM, "uma margem da página (mm)")
+            object.__setattr__(self, "margens_mm", margens if any(margens) else ())
+        object.__setattr__(self, "sangria_mm", _no_intervalo(self.sangria_mm, SANGRIA_MM, "a sangria (mm)"))
+        if self.unidade not in UNIDADES_DA_PAGINA:
+            raise FiguraInvalida(f"unidade desconhecida: {self.unidade!r} (use {', '.join(UNIDADES_DA_PAGINA)})")
         if self.estilo is None:
             object.__setattr__(self, "estilo", pagina.estilo)
 
@@ -718,13 +718,51 @@ class Figura:
                     raise FiguraInvalida(f"os painéis {ocupadas[celula]} e {p.id} se sobrepõem na figura {self.nome!r}")
                 ocupadas[celula] = p.id
 
+    def _conferir_os_objetos(self) -> None:
+        """Os objetos com ids que não se repetem (nem o de um painel), e a ordem só com o que existe."""
+        ids = {p.id for p in self.paineis}
+        for o in self.objetos:
+            if not isinstance(o, Objeto):
+                raise FiguraInvalida(f"um objeto da figura {self.nome!r} é inválido: {o!r}")
+            if o.id in ids:
+                raise FiguraInvalida(f"dois itens com o id {o.id!r} na figura {self.nome!r}")
+            ids.add(o.id)
+        object.__setattr__(self, "objetos", tuple(self.objetos))
+        de_sempre = [p.id for p in self.paineis] + [o.id for o in self.objetos]
+        if not all(isinstance(i, str) for i in self.ordem):
+            raise FiguraInvalida(f"a ordem das camadas da figura {self.nome!r} é inválida")
+        ordem = [i for i in dict.fromkeys(self.ordem) if i in ids]
+        ordem += [i for i in de_sempre if i not in ordem]
+        object.__setattr__(self, "ordem", () if ordem == de_sempre else tuple(ordem))
+
+    def em_camadas(self) -> tuple[str, ...]:
+        """Os ids dos painéis e dos objetos, do fundo para a frente."""
+        return self.ordem or tuple(p.id for p in self.paineis) + tuple(o.id for o in self.objetos)
+
+    def item(self, id_: str) -> Painel | Objeto | None:
+        """O painel ou o objeto ``id_``."""
+        for grupo in (self.paineis, self.objetos):
+            for item in grupo:
+                if item.id == id_:
+                    return item
+        return None
+
     @property
     def pagina(self) -> ModeloDePagina:
         return modelo(self.modelo)
 
     @property
     def largura_mm(self) -> float:
-        return self.pagina.largura_mm
+        return self.pagina.largura_mm if self.largura_propria_mm is None else self.largura_propria_mm
+
+    @property
+    def altura_minima_mm(self) -> float:
+        return ALTURA_MINIMA_MM if self.largura_propria_mm is None else LARGURA_MM[0]
+
+    @property
+    def altura_maxima_mm(self) -> float:
+        """A do modelo de página; numa página de largura própria, a de :data:`LARGURA_MM`."""
+        return self.pagina.altura_maxima_mm if self.largura_propria_mm is None else LARGURA_MM[1]
 
     @property
     def separador_decimal(self) -> str:
@@ -782,7 +820,7 @@ def acrescentar_painel(f: Figura, id_do_painel: str, vista: str | None = None) -
         return replace(f, paineis=f.paineis + (Painel(id_do_painel, livre[0], livre[1], vista=vista),))
     if f.linhas >= GRADE_MAXIMA:
         raise FiguraInvalida(f"a grade da figura {f.nome!r} já tem {GRADE_MAXIMA} linhas")
-    altura = min(f.altura_mm * (f.linhas + 1) / f.linhas, f.pagina.altura_maxima_mm)
+    altura = min(f.altura_mm * (f.linhas + 1) / f.linhas, f.altura_maxima_mm)
     return replace(
         f,
         linhas=f.linhas + 1,
@@ -850,8 +888,76 @@ def trocar_modelo(f: Figura, id_do_modelo: str) -> Figura:
     """``f`` noutro modelo de página: a largura e o estilo dele; a altura de agora, dentro do que ele aceita (o slide
     tem a altura dele)."""
     pagina = modelo(id_do_modelo)
-    altura = min(max(f.altura_mm, ALTURA_MINIMA_MM), pagina.altura_maxima_mm)
-    return replace(f, modelo=id_do_modelo, altura_mm=altura, estilo=pagina.estilo)
+    altura = pagina.altura_mm if pagina.livre else min(max(f.altura_mm, ALTURA_MINIMA_MM), pagina.altura_maxima_mm)
+    escala = min(pagina.largura_mm / f.largura_mm, altura / f.altura_mm)
+    return replace(
+        f,
+        modelo=id_do_modelo,
+        largura_propria_mm=None,
+        altura_mm=altura,
+        estilo=pagina.estilo,
+        objetos=_objetos_na_pagina(f, pagina.largura_mm, altura, escala),
+    )
+
+
+def com_o_tamanho(f: Figura, largura_mm: float, altura_mm: float) -> Figura:
+    """``f`` numa página de ``largura_mm`` × ``altura_mm``. O lugar dos objetos acompanha a página, como o dos painéis; o
+    tamanho deles fica."""
+    propria = None if math.isclose(largura_mm, f.pagina.largura_mm, abs_tol=1e-6) else largura_mm
+    if propria is None and not ALTURA_MINIMA_MM <= altura_mm <= f.pagina.altura_maxima_mm:
+        # A largura é a do modelo, e a altura não cabe nele: a página é de tamanho próprio (com um triz a mais).
+        propria = largura_mm + 1e-3
+    return replace(
+        f,
+        largura_propria_mm=propria,
+        altura_mm=altura_mm,
+        objetos=_objetos_na_pagina(f, largura_mm, altura_mm, 1.0),
+    )
+
+
+def _objetos_na_pagina(f: Figura, largura_mm: float, altura_mm: float, escala: float) -> tuple[Objeto, ...]:
+    """Os objetos de ``f`` no mesmo lugar relativo de outra página, com o tamanho vezes ``escala``."""
+    kx, ky = largura_mm / f.largura_mm, altura_mm / f.altura_mm
+
+    def levar(o: Objeto) -> Objeto:
+        cx, cy = (o.x + o.largura / 2) * kx, (o.y + o.altura / 2) * ky
+        largura, altura = o.largura * escala, o.altura * escala
+        campos: dict[str, Any] = {
+            "x": cx - largura / 2,
+            "y": cy - altura / 2,
+            "largura": largura,
+            "altura": altura,
+            "alvo": (o.alvo[0] * kx, o.alvo[1] * ky) if o.alvo is not None else None,
+        }
+        if escala != 1.0:
+            menor, maior = TAMANHO_PT
+            campos["espessura_pt"] = min(o.espessura_pt * escala, 100.0)
+            campos["raio_mm"] = o.raio_mm * escala
+            campos["margem_mm"] = min(o.margem_mm * escala, 500.0)
+            if o.tamanho_pt:
+                campos["tamanho_pt"] = min(max(o.tamanho_pt * escala, menor), maior)
+        return replace(o, **campos)
+
+    return tuple(levar(o) for o in f.objetos)
+
+
+def usa_o_estudio(f: Figura) -> bool:
+    """Se a figura tem o que só a v1.5 conhece: o projeto com ela sai na versão 10 do formato (``dados/projeto.py``)."""
+    letras = [getattr(f.estilo, n) for n in ("texto_pt", "marcas_pt", "rotulo_do_painel_pt", "legenda_pt")]
+    letras += [tamanho for p in f.paineis for _n, tamanho, _p in p.estilos_dos_textos]
+    return bool(
+        f.objetos
+        or f.ordem
+        or f.modelo not in MODELOS_DE_ANTES
+        or f.largura_propria_mm is not None
+        or f.fundo
+        or f.imagem_de_fundo
+        or f.margens_mm
+        or f.sangria_mm
+        or f.unidade != "mm"
+        or any(p.travado or p.oculto or p.grupo for p in f.paineis)
+        or max(letras) > 72.0
+    )
 
 
 # ------------------------------------------------------------------ o arquivo de projeto
@@ -918,42 +1024,15 @@ def para_dict(f: Figura, vista_para_dict: Callable[[VistaSalva], dict]) -> dict:
         **({"legenda_unica": True} if f.legenda_unica else {}),
         **({"vao_mm": f.vao_mm} if f.vao_mm is not None else {}),
         **({"livre": True} if f.livre else {}),
-        **({"textos": [_texto_livre_para_dict(t) for t in f.textos]} if f.textos else {}),
+        **({"objetos": [objs.para_dict(o) for o in f.objetos]} if f.objetos else {}),
+        **({"ordem": list(f.ordem)} if f.ordem else {}),
+        **({"largura_propria_mm": f.largura_propria_mm} if f.largura_propria_mm is not None else {}),
+        **({"fundo": f.fundo} if f.fundo else {}),
+        **({"imagem_de_fundo": f.imagem_de_fundo} if f.imagem_de_fundo else {}),
+        **({"margens_mm": list(f.margens_mm)} if f.margens_mm else {}),
+        **({"sangria_mm": f.sangria_mm} if f.sangria_mm else {}),
+        **({"unidade": f.unidade} if f.unidade != "mm" else {}),
     }
-
-
-def _texto_livre_para_dict(t: TextoLivre) -> dict:
-    d: dict[str, Any] = {"id": t.id, "texto": t.texto, "x": t.x, "y": t.y}
-    if t.tamanho_pt:
-        d["tamanho_pt"] = t.tamanho_pt
-    if t.negrito:
-        d["negrito"] = True
-    if t.cor:
-        d["cor"] = t.cor
-    if t.seta is not None:
-        d["seta"] = list(t.seta)
-    return d
-
-
-def _texto_livre_de_dict(dados, onde: str) -> TextoLivre:
-    d = _objeto(dados, onde)
-    conhecidos = {"id", "texto", "x", "y", "tamanho_pt", "negrito", "cor", "seta"}
-    if set(d) - conhecidos or "id" not in d:
-        raise FiguraInvalida(f"{onde} é inválido (campos: {', '.join(sorted(d))})")
-    seta = d.get("seta")
-    try:
-        return TextoLivre(
-            d["id"],
-            d.get("texto", ""),
-            d.get("x", 0.5),
-            d.get("y", 0.03),
-            d.get("tamanho_pt", 0.0),
-            d.get("negrito", False),
-            d.get("cor", ""),
-            tuple(seta) if isinstance(seta, list) else seta,
-        )
-    except TypeError as erro:
-        raise FiguraInvalida(f"{onde} é inválido: {erro}") from None
 
 
 def _nao_nulo(valor) -> bool:
@@ -1005,6 +1084,7 @@ _CAMPOS_DO_PAINEL: tuple[tuple[str, Callable[[Any], bool], Callable[[Any, Any], 
     ("legenda_ordem", bool, _em_lista),
     ("legenda_escondidas", bool, _em_lista),
     ("inset", _nao_nulo, _inset_para_dict),
+    *((nome, bool, _valor) for nome in ("travado", "oculto", "grupo")),
 )
 """Os campos opcionais do painel no arquivo, na ordem em que saem: (o nome, se vale gravar, como). Os que estão no
 padrão não são gravados."""
@@ -1075,6 +1155,9 @@ def _painel_de_dict(bruto, onde_p: str, vista_de_dict: Callable[[Any, str], Vist
         "legenda_escondidas",
         "imagem",
         "caixa",
+        "travado",
+        "oculto",
+        "grupo",
     }
     if set(p) - conhecidos_p:
         raise FiguraInvalida(f"{onde_p} tem campos desconhecidos: {', '.join(sorted(set(p) - conhecidos_p))}")
@@ -1118,6 +1201,9 @@ def _painel_de_dict(bruto, onde_p: str, vista_de_dict: Callable[[Any, str], Vist
         legenda_ordem=tuple(p.get("legenda_ordem", ())),
         legenda_escondidas=tuple(p.get("legenda_escondidas", ())),
         caixa=tuple(p["caixa"]) if isinstance(p.get("caixa"), list) else p.get("caixa"),
+        travado=p.get("travado", False),
+        oculto=p.get("oculto", False),
+        grupo=p.get("grupo", ""),
     )
 
 
@@ -1142,6 +1228,14 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
         "textos",
         "vao_mm",
         "livre",
+        "objetos",
+        "ordem",
+        "largura_propria_mm",
+        "fundo",
+        "imagem_de_fundo",
+        "margens_mm",
+        "sangria_mm",
+        "unidade",
     }
     if set(d) - conhecidos:
         raise FiguraInvalida(f"{onde} tem campos desconhecidos: {', '.join(sorted(set(d) - conhecidos))}")
@@ -1166,7 +1260,8 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
             mantida = ExportacaoMantida(**bruto)
         except TypeError as erro:
             raise FiguraInvalida(f"a exportação mantida de {onde} é inválida: {erro}") from None
-    return Figura(
+    margens = d.get("margens_mm", ())
+    figura = Figura(
         _texto(d, "id", onde),
         _texto(d, "nome", onde),
         id_do_modelo,
@@ -1182,13 +1277,36 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
         tuple(d.get("pesos_das_linhas", ())),
         tuple(d.get("pesos_das_colunas", ())),
         d.get("legenda_unica", False),
-        tuple(
-            _texto_livre_de_dict(t, f"o texto livre {k + 1} de {onde}")
-            for k, t in enumerate(d.get("textos", []) if isinstance(d.get("textos"), list) else [])
-        ),
+        tuple(objs.de_dict(o, f"o objeto {k + 1} de {onde}") for k, o in enumerate(_lista(d, "objetos", onde))),
         d.get("vao_mm"),
         d.get("livre", False),
+        tuple(_lista(d, "ordem", onde)),
+        d.get("largura_propria_mm"),
+        _texto(d, "fundo", onde, ""),
+        _texto(d, "imagem_de_fundo", onde, ""),
+        tuple(margens) if isinstance(margens, list) else margens,
+        d.get("sangria_mm", 0.0),
+        _texto(d, "unidade", onde, "mm"),
     )
+    return _com_os_textos_de_antes(figura, _lista(d, "textos", onde), onde)
+
+
+def _lista(d: dict, nome: str, onde: str) -> list:
+    valor = d.get(nome, [])
+    if not isinstance(valor, list):
+        raise FiguraInvalida(f"o campo {nome!r} de {onde} não é uma lista")
+    return valor
+
+
+def _com_os_textos_de_antes(f: Figura, textos: list, onde: str) -> Figura:
+    """Os textos livres de um projeto das versões 1.1 a 1.4, como objetos (na frente de tudo, como eram desenhados)."""
+    if not textos:
+        return f
+    novos = tuple(
+        objs.do_texto_livre(t, f.largura_mm, f.altura_mm, f.estilo.eixo_pt, f"o texto livre {k + 1} de {onde}")
+        for k, t in enumerate(textos)
+    )
+    return replace(f, objetos=f.objetos + novos)
 
 
 def _tracos_de_dict(dados, onde: str) -> tuple[tuple[str, EstiloDoTraco], ...]:
@@ -1218,7 +1336,7 @@ def _inset_de_dict(dados, onde: str) -> Inset | None:
 
 def modelo_de_figura(f: Figura) -> Figura:
     """A figura sem os dados, para começar outra igual: a página, a grade, os pesos, o estilo, a legenda única, os
-    textos livres e, de cada painel, o lugar, o título, o estilo dos textos e da legenda (as vistas, os limites, o
+    objetos livres e, de cada painel, o lugar, o título, o estilo dos textos e da legenda (as vistas, os limites, o
     estilo dos traços, os insets e a ordem das entradas, que são dos dados, ficam de fora)."""
     paineis = tuple(
         replace(
@@ -1268,6 +1386,10 @@ def figura_do_modelo(m: Figura, id: str, nome: str, ids: Callable[[], str], vist
     """Uma figura nova do modelo ``m``: ids novos (``ids()``), o nome, e ``vista`` no primeiro painel (na ordem de
     leitura)."""
     primeiro = m.em_ordem()[0].id if m.paineis else None
-    paineis = tuple(replace(p, id=ids(), vista=vista if p.id == primeiro else None) for p in m.paineis)
-    textos = tuple(replace(t, id=ids()) for t in m.textos)
-    return replace(m, id=id, nome=nome, paineis=paineis, textos=textos)
+    novos = {i: ids() for i in m.em_camadas()}
+    paineis = tuple(replace(p, id=novos[p.id], vista=vista if p.id == primeiro else None) for p in m.paineis)
+    objetos = tuple(
+        replace(o, id=novos[o.id], paineis=tuple(novos[p] for p in o.paineis if p in novos)) for o in m.objetos
+    )
+    ordem = tuple(novos[i] for i in m.ordem)
+    return replace(m, id=id, nome=nome, paineis=paineis, objetos=objetos, ordem=ordem)
