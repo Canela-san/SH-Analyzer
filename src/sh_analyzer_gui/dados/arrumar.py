@@ -12,7 +12,7 @@ import json
 import math
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 from . import figura as fig
 from . import objetos_da_pagina as objs
@@ -79,14 +79,32 @@ def quadro_do_painel(figura: Figura, p: Painel) -> Quadro:
     return Quadro(x * figura.largura_mm, y * figura.altura_mm, largura * figura.largura_mm, altura * figura.altura_mm)
 
 
-def quadros(figura: Figura, resolvidos: Mapping[str, Any] | None = None) -> dict[str, Quadro]:
-    """O de cada item. ``resolvidos``: o que o desenho achou de cada objeto (``desenho/formas.py``, ``Resolvido``)."""
-    resolvidos = resolvidos or {}
+def quadros(figura: Figura, desenhados: Mapping[str, tuple[Objeto, Caixa]] | None = None) -> dict[str, Quadro]:
+    """O de cada item. ``desenhados``: de cada objeto, como ele estava no último desenho e a caixa que o desenho achou."""
+    desenhados = desenhados or {}
     saida = {p.id: quadro_do_painel(figura, p) for p in figura.paineis}
     for o in figura.objetos:
-        r = resolvidos.get(o.id)
-        saida[o.id] = Quadro(*(r.caixa if r is not None else (o.x, o.y, o.largura, o.altura)), o.giro)
+        letra = letra_da_figura(figura, o)
+        saida[o.id] = Quadro(*_caixa_de_agora(o, *desenhados.get(o.id, (o, None)), letra), o.giro)
     return saida
+
+
+def letra_da_figura(figura: Figura, o: Objeto) -> float:
+    """O tamanho (pt) do texto de quem não tem um próprio."""
+    return figura.estilo.legenda_pt if o.tipo == "legenda" else figura.estilo.texto_pt
+
+
+def _caixa_de_agora(o: Objeto, antes: Objeto, caixa: Caixa | None, letra: float) -> Caixa:
+    """A caixa de ``o``, que no último desenho era ``antes``, na ``caixa``: a do conteúdo cresce com a letra até o próximo."""
+    if o.tipo == "qr":
+        return o.x, o.y, o.largura, o.altura or o.largura
+    if caixa is None or o.tipo not in objs.DO_TAMANHO_DO_CONTEUDO:
+        return o.x, o.y, o.largura, o.altura
+    k = (o.tamanho_pt or letra) / (antes.tamanho_pt or letra)
+    largura, altura = o.largura or caixa[2] * k, o.altura or caixa[3] * k
+    x = o.x if o.largura else o.x - _PARTE[o.alinhamento] * largura
+    y = o.y if o.altura else o.y - _PARTE[o.vertical] * altura
+    return x, y, largura, altura
 
 
 def uniao(caixas: Iterable[Caixa]) -> Caixa:
@@ -150,7 +168,7 @@ def com_o_quadro(o: Objeto, antes: Quadro, depois: Quadro, alca: tuple[int, int]
     """O objeto no quadro novo. Num texto, uma equação ou uma legenda, o canto muda a letra (``letra_pt``: a de quem não
     tem uma própria), e o lado do texto, a largura em que a linha quebra."""
     if o.tipo in A_LETRA_CRESCE and 0 not in alca:
-        k = depois.largura / max(antes.largura, 1e-9)
+        k = depois.largura / antes.largura if antes.largura > 1e-9 else 1.0
         minimo, maximo = fig.TAMANHO_PT
         tamanho = min(max((o.tamanho_pt or letra_pt) * k, minimo), maximo)
         k = tamanho / (o.tamanho_pt or letra_pt)
@@ -175,8 +193,24 @@ def com_a_caixa(figura: Figura, id_: str, antes: Quadro, depois: Quadro, alca: t
         return _com_os_itens(figura, {id_: _no_quadro(figura, item, depois)})
     if item is None:
         return figura
-    letra = figura.estilo.legenda_pt if item.tipo == "legenda" else figura.estilo.texto_pt
-    return _com_os_itens(figura, {id_: com_o_quadro(item, antes, depois, alca, letra)})
+    return _com_os_itens(figura, {id_: com_o_quadro(item, antes, depois, alca, letra_da_figura(figura, item))})
+
+
+def escalar(
+    figura: Figura, ids: Collection[str], k: float, parado: tuple[float, float], de: Mapping[str, Quadro]
+) -> Figura:
+    """Vários itens ``k`` vezes maiores, com o ponto ``parado`` no lugar (as letras também crescem)."""
+    novos: dict[str, Painel | Objeto] = {}
+    for item in _soltos(figura, ids):
+        q = de[item.id]
+        cx, cy = (parado[n] + (q.centro[n] - parado[n]) * k for n in (0, 1))
+        largura, altura = q.largura * k, q.altura * k
+        depois = Quadro(cx - largura / 2, cy - altura / 2, largura, altura, q.giro)
+        if isinstance(item, Painel):
+            novos[item.id] = _no_quadro(figura, item, depois)
+        else:
+            novos[item.id] = com_o_quadro(item, q, depois, (1, 1), letra_da_figura(figura, item))
+    return _com_os_itens(figura, novos)
 
 
 def _no_quadro(figura: Figura, p: Painel, q: Quadro) -> Painel:
@@ -445,8 +479,10 @@ __all__ = [
     "desagrupar",
     "distribuir",
     "duplicar",
+    "escalar",
     "girar",
     "igualar",
+    "letra_da_figura",
     "levar_na_ordem",
     "marcar",
     "mover",

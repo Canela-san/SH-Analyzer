@@ -26,6 +26,7 @@ from .desenho.pagina import PaginaDesenhada
 from .desenho.planos import _plano
 from .desenho_da_figura import DadosDaFigura, _as_caixas, _para_o_latex, _reduzir, desenhar, no_estilo
 from .figura import Figura, Painel
+from .objetos_da_pagina import Objeto
 from .projeto import VistaSalva
 from .retoque import painel_so_retoque, pode_retocar, retocar_os_paineis
 
@@ -199,6 +200,10 @@ class PaginaViva:
         """De cada objeto à vista, as formas e a caixa dele (mm)."""
         return {id_: d.resolvido for id_, d in self.pagina.objetos.items()}
 
+    def desenhados(self) -> dict[str, tuple[Objeto, tuple[float, float, float, float]]]:
+        """Cada objeto à vista como foi desenhado, e a caixa dele: o que ``arrumar.quadros`` pede."""
+        return {id_: (d.objeto, d.resolvido.caixa) for id_, d in self.pagina.objetos.items()}
+
     def ordem(self) -> list[str]:
         """As camadas à vista, do fundo para a frente."""
         ocultos = {i.id for i in (*self.figura.paineis, *self.figura.objetos) if i.oculto}
@@ -223,13 +228,18 @@ class PaginaViva:
 
     # ------------------------------------------------------------------ mudar
 
-    def atualizar(self, figura: Figura) -> set[str] | None:
+    def atualizar(
+        self, figura: Figura, vistas: Mapping[str, VistaSalva] | None = None, dados: DadosDaFigura | None = None
+    ) -> set[str] | None:
         """Leva a página a ``figura`` e devolve os ids das camadas que mudaram de desenho; ``None`` (sem mexer em nada): ela
-        precisa ser desenhada de novo."""
+        precisa ser desenhada de novo. ``vistas`` e ``dados``: os de agora, iguais aos de antes para os painéis que ficam
+        (``colhidos.py``, :func:`mesmos_dados`)."""
         mudanca = comparar(self.figura, figura)
         if mudanca is None or not pode_retocar(self.pagina, self.figura, figura, mudanca.retocados):
             return None
         antes, self.figura = self.figura, figura
+        self.vistas = self.vistas if vistas is None else vistas
+        self.dados = self.dados if dados is None else dados
         pagina = self.pagina
         with no_estilo(pagina.rc):
             sairam = {p.id for p in antes.paineis} - {p.id for p in figura.paineis}

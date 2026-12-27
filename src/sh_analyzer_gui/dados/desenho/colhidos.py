@@ -163,6 +163,15 @@ def colher(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigur
     return colhidos
 
 
+def mesmos_dados(antes: tuple, depois: tuple) -> bool:
+    """Se duas assinaturas têm os mesmos números no que as duas têm: um painel a mais, de outra vista, não refaz os outros."""
+    for (_nome, de_antes), (_igual, de_depois) in zip(antes, depois, strict=True):
+        valores = dict(de_antes)
+        if any(chave in valores and valores[chave] != valor for chave, valor in de_depois):
+            return False
+    return True
+
+
 def vista_do_painel(painel: Painel, vistas: Mapping[str, VistaSalva]) -> VistaSalva | None:
     """O que o painel desenha: a cópia congelada, ou a vista ligada (``None``: o painel vazio, ou a vista sumiu)."""
     return painel.congelado or (vistas.get(painel.vista) if painel.vista else None)

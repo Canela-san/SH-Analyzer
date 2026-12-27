@@ -7,10 +7,12 @@ from typing import Any
 import numpy as np
 import pytest
 from sh_analyzer_gui.dados import pagina_viva as pv
+from sh_analyzer_gui.dados.desenho.colhidos import mesmos_dados
 from sh_analyzer_gui.dados.figura import EstiloDoTraco, Figura, Painel
 from sh_analyzer_gui.dados.objetos_da_pagina import Objeto, novo
+from sh_analyzer_gui.dados.piramide import construir
 from test_exportar_objetos import VISTAS, banner
-from test_gui_desenho_da_figura import Dados
+from test_gui_desenho_da_figura import TAXA, Dados
 
 DADOS = Dados(20_000)
 
@@ -120,3 +122,52 @@ def test_o_objeto_que_sai_da_pagina_tem_a_camada_inteira():
     camada = viva.camadas["r"]
     assert camada.x < 0 and camada.y < 0 and camada.pixels.shape[1] > 20 / 25.4 * 100
     assert viva.compor()[2, 2, 0] == 255
+
+
+def test_um_painel_de_outra_vista_nao_refaz_os_de_antes():
+    antes = (("tempo", (("a", 1), ("b", 2))), ("generico", ()))
+    assert mesmos_dados(antes, (("tempo", (("a", 1), ("c", 9))), ("generico", ())))
+    assert not mesmos_dados(antes, (("tempo", (("a", 7),)), ("generico", ())))
+
+
+class Limpos(Dados):
+    """A mesma rede, sem ruído e sem os 40 impulsos de propósito de ``_rede``."""
+
+    def __init__(self, n: int):
+        t = np.arange(n) / TAXA
+        fase = 2 * np.pi * 60 * t
+        self.canais = tuple((a * np.sin(fase - d)).astype(np.int16) for a, d in ((3110, 0.0), (2000, 0.5)))
+        self.piramides = [construir(c)[0] for c in self.canais]
+        self._janela = self._espectro = None
+
+
+def _pior_distancia(pagina, id_: str, dados: Dados) -> float:
+    """De cada ponto desenhado da tensão, quantos pixels até a amostra de mesmo valor mais perto."""
+    serie = dados.tempo(VISTAS["v"], VISTAS["v"].tracos[0].receita)
+    y = np.asarray(serie.amostras) * serie.escala
+    eixo = pagina.grupos[id_][0]
+    linha = next(c for c in pagina.curvas if c.axes is eixo)
+    xs, ys = (np.asarray(v, dtype=float) for v in linha.get_data())
+    unidade = 1000.0 if "ms" in eixo.get_xlabel() else 1.0
+    por_px = eixo.bbox.width / np.ptp(eixo.get_xlim())
+    pior = 0.0
+    for x, valor in zip(xs, ys, strict=True):
+        iguais = np.flatnonzero(np.isclose(y, valor))
+        assert len(iguais), f"o valor {valor} não existe nos dados"
+        pior = max(pior, float(np.abs(iguais / TAXA * unidade - x).min() * por_px))
+    return pior
+
+
+@pytest.mark.parametrize("dados", [Limpos(20_000), DADOS], ids=["limpa", "com impulsos"])
+def test_a_curva_so_tem_pontos_que_existem_nos_dados(tmp_path, dados):
+    """Nenhuma linha vertical inventada: cada ponto desenhado é uma amostra, a no máximo um pixel do lugar dela. Também
+    depois de retocar o painel e de o montar de novo sozinho."""
+    figura = _dois_paineis(tmp_path)
+    viva = pv.PaginaViva(figura, VISTAS, dados, 100.0)
+    p = figura.paineis[0]
+    traco = VISTAS["v"].tracos[0].id
+    retocada = figura.com(paineis=(p.com_estilo_do_traco(traco, EstiloDoTraco(espessura_pt=2.0)), figura.paineis[1]))
+    refeita = figura.com(paineis=(replace(p, caixa=(0.2, 0.3, 0.5, 0.3), limites_x=(0.01, 0.03)), figura.paineis[1]))
+    for nova in (figura, retocada, refeita):
+        assert viva.atualizar(nova) is not None
+        assert _pior_distancia(viva.pagina, "p", dados) <= 1.05

@@ -215,3 +215,17 @@ def test_os_limites_do_que_esta_girado():
     lado = 10.0 / math.sqrt(2)
     assert q.limites == pytest.approx((5 - lado, 5 - lado, 5 + lado, 5 + lado))
     assert ar.uniao([(0, 0, 1, 1), (5, -2, 6, 0)]) == (0, -2, 6, 1)
+
+
+def test_a_caixa_de_um_texto_acompanha_a_letra_antes_do_desenho():
+    o = novo("texto", "t", 10.0, 10.0, tamanho_pt=10.0, alinhamento="centro")
+    f = _figura(o.com(x=15.0, tamanho_pt=20.0, giro=30.0))
+    assert ar.quadros(f, {"t": (o, (0.0, 10.0, 20.0, 5.0))})["t"] == Q(-5.0, 10.0, 40.0, 10.0, 30.0)
+
+
+def test_escalar_varios_deixa_o_canto_parado():
+    f = _figura(_ret("a", 10, 10), _ret("b", 30, 10, 10, 20), novo("texto", "t", 10, 20, tamanho_pt=8.0))
+    q = ar.quadros(f, {"t": (f.item("t"), (10.0, 20.0, 12.0, 4.0))})
+    g = ar.escalar(f, {"a", "b", "t"}, 2.0, (10.0, 10.0), q)
+    assert (g.item("a").x, g.item("a").largura) == (10.0, 20.0) and g.item("t").tamanho_pt == 16.0
+    assert (g.item("b").x, g.item("b").altura) == (50.0, 40.0)
