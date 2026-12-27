@@ -5,7 +5,7 @@ mouse, na folha. As contas são de ``dados/arrumar.py``, ``dados/no_mouse.py`` e
   já tem (``camadas_na_tela.py``); só quando o desenho muda de forma (um balão, uma caixa de texto) ela pede outro
   (``previaPedida``). Soltar grava um passo de desfazer (``figuraMudada``); Esc desiste.
 * **O ímã e o ângulo** são os da Análise (``graficos/ajustes_do_ima.py``): as chaves do rodapé valem aqui também. O ímã
-  prende nas bordas, nos meios e nos vãos iguais; Ctrl durante o gesto solta dele.
+  prende nas bordas, nos meios e nos vãos iguais; Ctrl durante o gesto inverte a chave dele.
 * **Shift** soma à escolha, anda em linha reta e mantém a proporção; **Alt** leva uma cópia e, numa alça, estica do centro.
 """
 
@@ -130,8 +130,8 @@ class Mao:
         return QPointF(ponto[0] * self.folha.por_mm, ponto[1] * self.folha.por_mm)
 
     def _grude(self, mods) -> float:
-        """A distância (mm) em que se encaixa; 0: o ímã desligado, ou o Ctrl."""
-        return 0.0 if not ajustes().ligado or mods & Ctrl else ajustes().raio / 2 / self.folha.por_mm
+        """A distância (mm) em que se encaixa; 0: o ímã desligado. O Ctrl inverte a chave, como na Análise."""
+        return ajustes().raio / 2 / self.folha.por_mm if ajustes().ligado != bool(mods & Ctrl) else 0.0
 
     def _passo(self, mods) -> float:
         return ajustes().passo if ajustes().angulo_ligado else PASSO_COM_O_SHIFT if mods & Shift else 0.0

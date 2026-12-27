@@ -84,6 +84,7 @@ from . import edicao_na_pagina as edicao
 from .camadas_na_tela import Desenhista, PaginaPronta
 from .conferencia import ConferenciaDaFigura
 from .dados_do_projeto import DadosDoProjeto
+from .editor_de_itens import EditorDeItens
 from .elementos import TracoDoPainel
 from .pagina import PaginaDaFigura
 from .propriedades import PropriedadesDaFigura
@@ -379,6 +380,8 @@ class AreaDeFiguras(QWidget):
         folha = self.pagina.folha
         folha.figuraMudada.connect(self._a_mao_mudou)
         folha.previaPedida.connect(self._previa_da_mao)
+        folha.selecaoMudou.connect(self._selecao_mudou)
+        self.itens = EditorDeItens(self)
         self.pagina.lupaPedida.connect(self.lupa)
         self.pagina.automaticoPedido.connect(self.limites_automaticos)
         self.pagina.novaFiguraPedida.connect(lambda: self.nova_figura())
@@ -787,6 +790,16 @@ class AreaDeFiguras(QWidget):
         valor, ok = QInputDialog.getText(self.window(), titulo, rotulo, QLineEdit.EchoMode.Normal, texto)
         return valor if ok else None
 
+    def pedir_o_arquivo_da_imagem(self) -> Path | None:
+        """O diálogo de abrir uma imagem, na pasta do projeto."""
+        dialogos = self.dialogos_de()
+        if not dialogos:
+            return None
+        inicio = self.projeto.caminho.parent if self.projeto is not None and self.projeto.caminho else Path.home()
+        filtro = self.tr("Imagens (*.png *.jpg *.jpeg *.tif *.tiff)")
+        escolhido = dialogos.abrir_arquivo(self.tr("A imagem da figura"), filtro, str(inicio))
+        return Path(escolhido) if escolhido is not None else None
+
     def imagem_no_painel(self, id_do_painel: str, caminho: Path | str | None = None) -> None:
         """O painel de imagem (5.5): ``caminho`` (``None``: pergunta o arquivo; ``""``: tira a imagem)."""
         figura = self.figura
@@ -794,15 +807,7 @@ class AreaDeFiguras(QWidget):
         if figura is None or painel is None:
             return
         if caminho is None:
-            dialogos = self.dialogos_de()
-            inicio = self.projeto.caminho.parent if self.projeto is not None and self.projeto.caminho else Path.home()
-            caminho = (
-                dialogos.abrir_arquivo(
-                    self.tr("A imagem do painel"), self.tr("Imagens (*.png *.jpg *.jpeg *.tif *.tiff)"), str(inicio)
-                )
-                if dialogos
-                else None
-            )
+            caminho = self.pedir_o_arquivo_da_imagem()
             if caminho is None:
                 return
         novo = (
@@ -984,6 +989,12 @@ class AreaDeFiguras(QWidget):
         self._na_mao = None
         self._mudar(nova, texto, juntar)
 
+    def _selecao_mudou(self, ids: list[str]) -> None:
+        """A escolha da mão: um painel dela é também o painel das propriedades."""
+        figura = self.figura
+        if figura is not None and len(ids) == 1 and any(p.id == ids[0] for p in figura.paineis):
+            self.escolher_painel(ids[0])
+
     def _previa_da_mao(self, figura: Figura | None) -> None:
         """O gesto em curso muda o desenho de um item: a prévia acompanha, sempre com o último pedido."""
         self._na_mao = figura
@@ -1098,6 +1109,9 @@ class AreaDeFiguras(QWidget):
             self._aplicar(edicao.como_na_vista(figura, e))
 
     def duplicar_painel(self) -> None:
+        """O Ctrl+D: os itens escolhidos ou, na grade, o painel."""
+        if self.itens.duplicar():
+            return
         figura = self.figura
         if figura is None or not self.painel_id:
             return
@@ -1114,7 +1128,7 @@ class AreaDeFiguras(QWidget):
     def tirar_o_escolhido(self) -> None:
         """O Delete: o elemento escolhido some (se pode); sem ele, o painel escolhido sai."""
         figura = self.figura
-        if figura is None:
+        if figura is None or self.itens.apagar():
             return
         e = self.pagina.folha.elemento
         if e is not None and e.tipo != "eixo":
