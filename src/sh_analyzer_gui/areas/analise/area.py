@@ -382,9 +382,9 @@ class AreaDeAnalise(QObject):
     def abrir_espectro(self) -> Vista | None:
         return self.abrir_analise("espectro")
 
-    def abrir_analise(self, tipo: str) -> Vista | None:
+    def abrir_analise(self, tipo: str, **opcoes) -> Vista | None:
         """Uma vista de ``tipo`` (espectro, bandas, espectrograma) ligada à vista de tempo aberta (ou à que a vista
-        de frequência aberta segue)."""
+        de frequência aberta segue). ``opcoes``: as que ela não abre com o valor de fábrica."""
         ativa = self.janela.vista_ativa()
         if ativa is not None and ativa.tipo != "tempo":
             ativa = next(
@@ -404,7 +404,7 @@ class AreaDeAnalise(QObject):
         while nome in nomes:
             nome, n = f"{base} {n}", n + 1
         classe_das_opcoes = OPCOES_DO_TIPO.get(tipo)
-        iniciais = self._tensao_e_corrente(ativa) if tipo == "xy" else {}
+        iniciais = (self._tensao_e_corrente(ativa) if tipo == "xy" else {}) | opcoes
         vista = Vista(
             nome, tipo, opcoes=classe_das_opcoes(vista_de_tempo=ativa.id, **iniciais) if classe_das_opcoes else None
         )

@@ -61,7 +61,7 @@ from ...componentes.paleta import normalizar
 from ...componentes.toast import Toast
 from ...configuracao import gravar, ler_texto
 from ...dados import figura as fig
-from ...dados import tipos_de_vista
+from ...dados import figura_pronta, tipos_de_vista
 from ...dados.desenho.colhidos import mesmos_dados
 from ...dados.desenho_da_figura import colher, pontos, vista_do_painel
 from ...dados.exportar_figura import OpcoesDeExportacao, OpcoesInvalidas, em_bytes, nome_do_arquivo
@@ -833,12 +833,17 @@ class AreaDeFiguras(QWidget):
     def figura_da_vista(self, vista: Vista, id_do_modelo: str = "ieee_1") -> Figura:
         """FG-01: a vista vira uma figura (de uma coluna da IEEE, um painel ligado a ela), que fica escolhida."""
         figura = fig.nova(novo_id(), vista.nome, id_do_modelo, vista=vista.id, id_do_painel=novo_id())
-        grade = self.analise.grade_da_vista(vista) if self.analise is not None else 0
-        if grade:  # a figura herda a grade de leitura da vista
-            figura = figura.com(estilo=replace(figura.estilo, grade=True, grade_secundaria=grade == 2))
+        figura = self._com_a_grade_da(vista, figura)
         self._empilhar(AdicionarFigura(self.projeto, figura))
         self.escolher_figura(figura.id)
         return figura
+
+    def _com_a_grade_da(self, vista: Vista, figura: Figura) -> Figura:
+        """A figura herda a grade de leitura da vista."""
+        grade = self.analise.grade_da_vista(vista) if self.analise is not None else 0
+        if not grade:
+            return figura
+        return figura.com(estilo=replace(figura.estilo, grade=True, grade_secundaria=grade == 2))
 
     # ------------------------------------------------------------------ reaproveitar o estilo (5.4)
 
@@ -971,8 +976,11 @@ class AreaDeFiguras(QWidget):
         return [v for v in self.projeto.vistas if v.tipo in TIPOS_COM_FIGURA]
 
     def nova_figura(self, id_do_modelo: str = "ieee_1") -> Figura:
-        """O + da lista: com a vista aberta na Análise, a figura dela; sem nenhuma, uma figura com o painel vazio."""
+        """O + da lista: com uma vista de tempo aberta na Análise, três ciclos dela e o espectro (FIG-07); com outra, a
+        figura dela; sem nenhuma, uma figura com o painel vazio."""
         vista = self.vista_ativa()
+        if vista is not None and vista.tipo == "tempo" and vista.tracos:
+            return self._figura_pronta(vista, id_do_modelo)
         if vista is not None and vista.tipo in TIPOS_COM_FIGURA:
             return self.figura_da_vista(vista, id_do_modelo)
         n = len(self.projeto.figuras) + 1
@@ -1006,9 +1014,57 @@ class AreaDeFiguras(QWidget):
         self.escolher_figura(figura.id)
         return figura
 
+    def _figura_pronta(self, tempo: Vista, id_do_modelo: str = "ieee_1") -> Figura:
+        """Três ciclos da vista de ``tempo`` e o espectro dela, com os títulos. Sem um espectro no projeto, abre-se o de
+        Welch na Análise (o painel o acompanha), no mesmo passo de desfazer."""
+        pilha = self.projeto.pilha
+        pilha.beginMacro(self.tr("Nova figura"))
+        try:
+            espectro = self._espectro_da(tempo)
+            paineis = [(fig.Painel(novo_id(), vista=tempo.id, limites_x=self._tres_ciclos(tempo)), "tempo")]
+            if espectro is not None:
+                titulo = espectro.opcoes.metodo if espectro.opcoes.metodo in ("fft", "welch") else ""
+                paineis.append((fig.Painel(novo_id(), vista=espectro.id), titulo))
+            nome = self.tr("{} e o espectro").format(tempo.nome) if espectro is not None else tempo.nome
+            figura = figura_pronta.montar(novo_id(), nome, id_do_modelo, figura_pronta.com_os_titulos(paineis))
+            figura = self._com_a_grade_da(tempo, figura)
+            pilha.push(AdicionarFigura(self.projeto, figura))
+        finally:
+            pilha.endMacro()
+        self.escolher_figura(figura.id)
+        return figura
+
+    def _espectro_da(self, tempo: Vista) -> Vista | None:
+        """O espectro que segue a vista de ``tempo``; sem um, o de Welch, aberto agora (a vista ativa continua a mesma)."""
+        primeira = next((v for v in self.projeto.vistas if v.tipo == "tempo"), None)
+        for v in self.projeto.vistas:
+            if v.tipo == "espectro":
+                segue = v.opcoes.vista_de_tempo
+                if segue == tempo.id or (segue is None and tempo is primeira):
+                    return v
+        if self.analise is None:
+            return None
+        self.analise.ativar_vista(tempo)
+        espectro = self.analise.abrir_analise("espectro", metodo="welch")
+        self.analise.ativar_vista(tempo)
+        return espectro
+
+    def _tres_ciclos(self, tempo: Vista) -> tuple[float, float] | None:
+        """Os limites de três ciclos da rede, do começo do que a vista mostra (``None``: o que ela mostra)."""
+        janela = self.analise.janela_da_vista(tempo) if self.analise is not None else None
+        if janela is None:
+            return None
+        receita = tempo.tracos[0].receita
+        try:
+            canal = self.projeto.fonte(receita.fonte).canal(receita.canal)
+        except KeyError:
+            return None
+        de = max(0, round((janela[0] - receita.deslocamento_s) * canal.taxa_hz))
+        trecho = canal.amostras[de : de + math.ceil(figura_pronta.BUSCA_S * canal.taxa_hz) + 1]
+        return figura_pronta.tres_ciclos(janela, figura_pronta.rede_do_trecho(trecho, canal.taxa_hz))
+
     def receita_tempo_e_espectro(self) -> Figura | None:
-        """A vista de tempo (a aberta na Análise, ou a primeira) em cima e o espectro dela embaixo; sem o espectro, ele
-        é aberto na Análise."""
+        """A figura pronta da vista de tempo aberta na Análise ou, com outra aberta, da primeira que tem traços."""
         if self.projeto is None:
             return None
         ativa = self.vista_ativa()
@@ -1020,22 +1076,7 @@ class AreaDeFiguras(QWidget):
         if tempo is None:
             Toast.mostrar(self.window(), self.tr("Plote um canal na Análise primeiro."), "aviso")
             return None
-        primeira = next((v for v in self.projeto.vistas if v.tipo == "tempo"), None)
-        espectro = next(
-            (
-                v
-                for v in self.projeto.vistas
-                if v.tipo == "espectro"
-                and (v.opcoes.vista_de_tempo == tempo.id or (v.opcoes.vista_de_tempo is None and tempo is primeira))
-            ),
-            None,
-        )
-        if espectro is None and self.analise is not None:
-            self.analise.ativar_vista(tempo)
-            espectro = self.analise.abrir_espectro()
-        if espectro is None:
-            return None
-        return self._nova_com_paineis(self.tr("{} e o espectro").format(tempo.nome), [tempo, espectro])
+        return self._figura_pronta(tempo)
 
     def receita_das_vistas(self) -> Figura | None:
         """As vistas do projeto que viram figura (até seis), numa grade de uma coluna (até duas) ou de duas."""

@@ -21,12 +21,14 @@ from pyqtgraph import functions as fn
 from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPen, QPolygonF
 
+from ..dados.encaixe import Encaixe
 from ..tema.aplicar import aparencia
 from ..tema.fontes import fonte_da_interface
 from ..tema.tokens import TAMANHOS, Tema
 
 Z_DA_MARCA, Z_DA_CURVA = 45, 12
 R = 6.0  # o meio lado da marca, em pixels
+SOBRA_DA_GUIA = 6.0  # quanto a guia passa do que ela alinha
 FOLGA = 7.0  # da marca à etiqueta
 TRACO_PX, VAO_PX, PASSO_PX = 6.0, 4.0, 2.0  # a curva tracejada
 
@@ -177,6 +179,22 @@ SIMBOLOS: dict[str, Callable[[QPainter], None]] = {
 def desenhar_simbolo(p: QPainter, simbolo: str) -> None:
     """A marca ``simbolo`` em volta do zero, com a caneta do pintor (a do zero, para um que não tem a sua)."""
     SIMBOLOS.get(simbolo, _zero)(p)
+
+
+def pintar_o_alinhamento(p: QPainter, e: Encaixe) -> None:
+    """As guias de alinhamento (ANG-02): a linha em que as bordas ou os meios se encontram, e os vãos iguais com as duas
+    pontas marcadas. As contas são em pixels."""
+    p.setPen(QPen(QColor(aparencia().tema.destaque), 1.0))
+    for g in e.guias:
+        de, ate = g.de - SOBRA_DA_GUIA, g.ate + SOBRA_DA_GUIA
+        p.drawLine(QLineF(g.valor, de, g.valor, ate) if g.eixo == "x" else QLineF(de, g.valor, ate, g.valor))
+    for v in e.vaos:
+        deitado = v.eixo == "x"
+        p.drawLine(QLineF(v.de, v.em, v.ate, v.em) if deitado else QLineF(v.em, v.de, v.em, v.ate))
+        for ponta in (v.de, v.ate):
+            p.drawLine(
+                QLineF(ponta, v.em - 4, ponta, v.em + 4) if deitado else QLineF(v.em - 4, ponta, v.em + 4, ponta)
+            )
 
 
 class CurvaDeReferencia(pg.GraphicsObject):

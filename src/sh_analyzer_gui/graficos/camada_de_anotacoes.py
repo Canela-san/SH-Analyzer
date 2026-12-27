@@ -28,10 +28,11 @@ Cada gesto é um passo de desfazer, dado ao terminar: quem segura a pilha é o d
 from __future__ import annotations
 
 import contextlib
+import functools
 import math
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
@@ -41,16 +42,19 @@ from PySide6.QtCore import QEvent, QLineF, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygonF, QTransform
 
 from ..dados.anotacoes import COTAS, FORMAS, GIRAM, Anotacao
+from ..dados.encaixe import Encaixe, deslocar, encaixar
 from ..tema.aplicar import aparencia
 from ..tema.fontes import fonte_da_interface
 from ..tema.tokens import TAMANHOS
 from . import angulo as ang
 from . import pontos_do_desenho as pd
 from .ajustes_do_ima import ajustes
+from .guias import pintar_o_alinhamento
 
 Z_DA_CAMADA = 30  # por cima dos traços (0 e 10) e dos cursores (20)
 PERTO_PX = 7.0  # o clique a até isto de uma linha é nela
 LADO_DA_ALCA = 9.0
+GRUDE_DAS_GUIAS_PX = 6.0  # a que distância um desenho que se move se alinha com outro
 MINIMO_DO_ARRASTO_PX = 5.0  # um arrasto menor que isto, com uma ferramenta de forma, é um clique
 PASSO_DO_DESENHO_PX = 1.5  # o desenho guarda um ponto a cada isto da tela
 RAIO_DA_BORRACHA_PX = 9.0
@@ -730,6 +734,21 @@ def _na_proporcao(
     return nx0, nx1, ny0, ny1
 
 
+def _so_no(e: Encaixe, eixo: str) -> Encaixe:
+    """O encaixe só numa direção."""
+    return replace(
+        e,
+        dx=e.dx if eixo == "x" else 0.0,
+        dy=e.dy if eixo == "y" else 0.0,
+        guias=tuple(g for g in e.guias if g.eixo == eixo),
+        vaos=tuple(v for v in e.vaos if v.eixo == eixo),
+    )
+
+
+def _caixa(r: QRectF) -> tuple[float, float, float, float]:
+    return (r.left(), r.top(), r.right(), r.bottom())
+
+
 class CamadaDeAnotacoes(pg.GraphicsObject):
     """As anotações de uma caixa (``dono``: ``areas/analise/anotacoes.py``, que dá as anotações, a ferramenta, o
     estilo das novas, a escolha e recebe as mudanças). ``faixa``: o número que as novas levam."""
@@ -746,7 +765,9 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         self._nova: Anotacao | None = None  # a que uma ferramenta está criando
         self._gesto: dict[str, Any] | None = None  # o arrasto em curso (as chaves dependem do modo)
         self._formas: tuple[object, dict[str, pd.Forma]] = (None, {})  # as de agora, para o ímã
+        self._caixas: tuple[object, list[QRectF]] = (None, [])  # as dos desenhos parados, para as guias
         self._guia: tuple[QPointF, QPointF, bool, str] | None = None  # de onde, até onde, se prendeu, a etiqueta
+        self._alinhadas: Encaixe | None = None  # as guias do desenho que se move (ANG-02), em pixels da cena
         self.pinturas = 0
 
     # ------------------------------------------------------------------ o que mostrar
@@ -820,6 +841,11 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
             self._pintar_a_escolha(p, a, g, sozinha=len(escolhidas) == 1)
         if self._guia is not None:
             self._pintar_a_guia(p, tela)
+        if self._alinhadas is not None:
+            # As contas são na cena, e a pintura pode ter um deslocamento dela (a imagem copiada).
+            cena = self._transformacao()
+            p.translate(t.dx() - cena.dx(), t.dy() - cena.dy())
+            pintar_o_alinhamento(p, self._alinhadas)
         p.restore()
 
     def _pintar_a_guia(self, p: QPainter, tela: QRectF) -> None:
@@ -982,7 +1008,7 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         return tipo in SO_NO_TEMPO
 
     def _soltar_o_ima(self) -> None:
-        self._guia = None
+        self._guia = self._alinhadas = None
         if self.dono.ima is not None:
             self.dono.ima.soltar()
 
@@ -1120,12 +1146,60 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
             else:
                 dx = 0.0
         self._previas = {i: self._mover(b, dx, dy) for i, b in g["originais"].items()}
-        if len(self._previas) == 1 and self.dono.ima is not None:
-            self._mover_com_o_ima(g, dx, dy, modificadores)
+        self._alinhadas = None
+        if len(self._previas) == 1 and self.dono.ima is not None and self._mover_com_o_ima(g, dx, dy, modificadores):
+            return
+        self._alinhar_as_movidas(g, dx, dy, modificadores)
 
-    def _mover_com_o_ima(self, g: dict, dx: float, dy: float, modificadores) -> None:
+    def _alinhar_as_movidas(self, g: dict, dx: float, dy: float, modificadores) -> None:
+        """ANG-02: as bordas e o meio do que se move alinhados com os outros desenhos e com o gráfico, e os vãos iguais.
+        Liga e desliga com o ímã (e o Ctrl o inverte, como nele)."""
+        ima = self.dono.ima
+        if ima is None or not ima.vale(modificadores):
+            return
+        t = self._transformacao()
+        tela = self._tela(t)
+        caixas = [self._geometria(b, t, tela).ocupa for b in self._previas.values()]
+        movida = functools.reduce(QRectF.united, caixas)
+        outras = [_caixa(r) for r in self._paradas(frozenset(self._previas), t, tela)]
+        x0, y0 = tela.left(), tela.top()
+        encaixe = encaixar(
+            _caixa(movida.translated(-x0, -y0)),
+            [(a - x0, b - y0, c - x0, d - y0) for a, b, c, d in outras],
+            (tela.width(), tela.height()),
+            (),
+            GRUDE_DAS_GUIAS_PX,
+        )
+        # O que atravessa o gráfico numa direção (a região no y, o nível no x) não tem com que se alinhar nela.
+        if movida.height() >= tela.height() - 1.0:
+            encaixe = _so_no(encaixe, "x")
+        if movida.width() >= tela.width() - 1.0:
+            encaixe = _so_no(encaixe, "y")
+        if not encaixe.guias and not encaixe.vaos:
+            return
+        de, ate = self.mapFromScene(QPointF(0.0, 0.0)), self.mapFromScene(QPointF(encaixe.dx, encaixe.dy))
+        dx, dy = dx + ate.x() - de.x(), dy + ate.y() - de.y()
+        self._previas = {i: self._mover(b, dx, dy) for i, b in g["originais"].items()}
+        self._alinhadas = deslocar(encaixe, x0, y0)
+
+    def _paradas(self, movidas: frozenset[str], t: QTransform, tela: QRectF) -> list[QRectF]:
+        """As caixas dos desenhos à vista que não se movem (guardadas durante o gesto: só a vista as muda)."""
+        chave = (t.m11(), t.m22(), t.dx(), t.dy(), self.anotacoes, movidas)
+        if self._caixas[0] != chave:
+            achadas = []
+            for a in self.anotacoes:
+                if a.id in movidas or a.id in self._escondidas:
+                    continue
+                with contextlib.suppress(ValueError, FloatingPointError, OverflowError):
+                    ocupa = self._geometria(a, t, tela).ocupa
+                    if ocupa.intersects(tela):
+                        achadas.append(ocupa)
+            self._caixas = (chave, achadas)
+        return self._caixas[1]
+
+    def _mover_com_o_ima(self, g: dict, dx: float, dy: float, modificadores) -> bool:
         """Um desenho movido sozinho: o ponto dele (uma ponta, um canto, o centro) que passar mais perto de um ponto do
-        ímã vai para ele, e o resto acompanha."""
+        ímã vai para ele, e o resto acompanha. Devolve se prendeu."""
         ((i, b),) = self._previas.items()
         t = self._transformacao()
         forma = forma_da(b, self._geometria(b, t, self._tela(t)))
@@ -1133,10 +1207,11 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         do_desenho = [QPointF(x, y) for x, y in pontos if math.isfinite(y)]
         achado = self.dono.ima.pegar_um_de(self.caixa, do_desenho, modificadores, exceto=(i,))
         if achado is None:
-            return
+            return False
         pego, k = achado
         de = self.mapFromScene(do_desenho[k])
         self._previas = {i: self._mover(g["originais"][i], dx + pego.x - de.x(), dy + pego.y - de.y())}
+        return True
 
     def _continuar(self, agora: QPointF, modificadores) -> None:
         g = self._gesto
@@ -1411,6 +1486,7 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
     def cancelar(self) -> None:
         """Larga o gesto do meio (o Esc, a ferramenta trocada): nada muda."""
         self._gesto, self._nova, self._previas, self._escondidas = None, None, {}, set()
+        self._alinhadas = None
         self.update()
 
 

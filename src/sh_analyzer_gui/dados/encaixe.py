@@ -138,6 +138,17 @@ def encaixar(
     return Encaixe(dx, dy, _no_lugar(guias, dx, dy), partes["x"][2] + partes["y"][2])
 
 
+def deslocar(e: Encaixe, x: float, y: float) -> Encaixe:
+    """As linhas e os vãos levados para outra origem (o encaixe se faz a partir do canto da área)."""
+
+    def no_eixo(eixo: str) -> tuple[float, float]:
+        return (x, y) if eixo == "x" else (y, x)
+
+    guias = tuple(Guia(g.eixo, g.valor + (k := no_eixo(g.eixo))[0], g.de + k[1], g.ate + k[1]) for g in e.guias)
+    vaos = tuple(Vao(v.eixo, v.de + (k := no_eixo(v.eixo))[0], v.ate + k[0], v.em + k[1]) for v in e.vaos)
+    return Encaixe(e.dx, e.dy, guias, vaos)
+
+
 def _no_lugar(guias: tuple[Guia, ...], dx: float, dy: float) -> tuple[Guia, ...]:
     """As guias esticadas até onde o item fica depois de encaixar na outra direção."""
     saida = []
@@ -163,4 +174,4 @@ def encaixar_ponto(
     )
 
 
-__all__ = ["Caixa", "Encaixe", "Guia", "Vao", "encaixar", "encaixar_ponto"]
+__all__ = ["Caixa", "Encaixe", "Guia", "Vao", "deslocar", "encaixar", "encaixar_ponto"]
