@@ -54,7 +54,7 @@ A PRU, o microcontrolador de tempo real da BeagleBone, amostra o ADC com o tempo
 </p>
 
 * 🔬 **Análise:** o espectro (FFT e Welch), os harmônicos da IEC 61000-4-7, as bandas de 2 a 150 kHz, os eventos e a qualidade de energia, com as anotações no próprio gráfico.
-* 📐 **Figuras para artigo:** a página editada com o mouse, conferida antes de exportar (a letra, a linha, as cores para daltonismo) e exportada em PDF, SVG ou pgfplots.
+* 📐 **Figuras para artigo, slide ou banner:** a página montada com o mouse (gráficos, textos, formas, balões e imagens, com guias de alinhamento), conferida antes de exportar e gravada em PDF, SVG ou pgfplots.
 * 📡 **Aquisição:** a placa conectada, a captura ao vivo e a manutenção da BeagleBone, sem a linha de comando.
 * 🔁 **Reprodutível:** cada figura pode sair num pacote com os dados e o programa que a refaz.
 

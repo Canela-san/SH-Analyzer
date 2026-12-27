@@ -26,7 +26,7 @@ FONTES = RAIZ / "src"
 PACOTE = FONTES / "supraharmonicos"
 SHEBANG_UV = "#!/usr/bin/env -S uv run --script"
 # nome no 'import' -> nome da distribuição no PyPI, quando diferem
-DISTRIBUICAO: dict[str, str] = {}
+DISTRIBUICAO: dict[str, str] = {"fontTools": "matplotlib"}  # o fontTools vem com ele
 
 
 def _executaveis() -> list[Path]:

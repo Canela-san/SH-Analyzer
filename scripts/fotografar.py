@@ -514,8 +514,9 @@ class FotografoDoManual(Fotografo):
         area._mudar(figura.com(paineis=paineis, objetos=objetos), "", False)
         self._pagina_desenhada()
         folha = area.pagina.folha
-        curva = next(e for e in folha.elementos if e.tipo == "curva" and e.painel == a.id)
-        x, y = curva.pontos[int(len(curva.pontos) * 0.92)]
+        pontos = next(e.pontos for e in folha.elementos if e.tipo == "curva" and e.painel == a.id)
+        assert pontos is not None
+        x, y = pontos[int(len(pontos) * 0.92)]
         onde, botao = QPointF(float(x), float(y)) * folha._fator(), Qt.MouseButton.LeftButton
         for tipo in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
             aperto = QMouseEvent(tipo, onde, folha.mapToGlobal(onde), botao, botao, Qt.KeyboardModifier.NoModifier)

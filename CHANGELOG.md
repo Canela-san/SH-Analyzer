@@ -17,7 +17,7 @@ A v1.5.0 é a do estúdio: a área Figuras foi refeita, e agora um artigo, um sl
 - **as camadas:** uma lista para mudar a ordem, esconder, travar e dar nome a cada item, com grupos e copiar e colar entre as figuras;
 - **a figura nova já publicável:** o + traz três ciclos da rede e o espectro de Welch, com os títulos e as unidades;
 - **a tela igual ao arquivo:** o desenho na página e o PDF, o SVG ou o PNG saem do mesmo lugar, e um teste compara os dois;
-- **os projetos antigos abrem iguais:** só o projeto que usa a página livre ou os objetos novos passa a um formato que a v1.4.9 não abre.
+- **os projetos antigos continuam abrindo:** as notas e as setas de uma figura viram objetos, sempre na frente dos gráficos. Só o projeto que usa a página livre ou os objetos novos passa a um formato que a v1.4.9 não abre.
 
 ## [1.4.9] - 2026-12-26
 
@@ -243,7 +243,7 @@ A v1.1 traz o SH-Analyzer em inglês, os instaladores para o macOS e para as out
 - **As figuras:** a lupa pelo Ctrl e o arrasto nos dados (o trecho vira o inset), o duplo clique que volta os limites, as receitas (o tempo e o espectro; as vistas abertas numa grade), o menu rápido da curva na legenda, os atalhos da página e o Bode com as barras de erro.
 - **E mais:** o "Relatar um problema…" (Ctrl+K) junta o que ajuda a entender um erro num `.zip` (sem as capturas nem o projeto); a mira ligada entre o tempo e os mapas; os índices de qualidade 2,2 vezes mais rápidos; o perfil do ADC da placa, pronto para o AD7606C.
 
-Os projetos continuam no formato 9, o da v1.0.
+Os projetos continuam no formato 9, o da v1.0; só passa ao 10, que a v1.5.0 em diante abre, o que usa a página livre ou os objetos novos.
 
 O SH-Analyzer é distribuído sob a **PolyForm Noncommercial 1.0.0**.
 

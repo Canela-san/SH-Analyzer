@@ -1,4 +1,10 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.13"
+# dependencies = [
+#     "matplotlib>=3.10.9",
+# ]
+# ///
 """Gera o negrito e o itálico da Inter que as Figuras usam, a partir da Inter variável do aplicativo.
 
 O Matplotlib só lê o peso de fábrica de uma fonte variável: sem estes arquivos, o negrito e o itálico da Inter sairiam
@@ -8,7 +14,7 @@ elas.
 
 Uso (o fontTools vem com o Matplotlib)::
 
-    .venv-ci/3.13-qt/bin/python scripts/gerar_fontes_das_figuras.py
+    scripts/gerar_fontes_das_figuras.py
 """
 
 from __future__ import annotations

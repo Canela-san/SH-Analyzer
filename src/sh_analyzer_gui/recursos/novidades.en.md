@@ -9,7 +9,7 @@ v1.5.0 is the one with the studio: the Figures area was rebuilt, and now a paper
 - **the layers:** a list to change the order, hide, lock and name each item, with groups and copy and paste between figures;
 - **the new figure ready to publish:** + brings three cycles of the mains and the Welch spectrum, with the titles and the units;
 - **the screen same as the file:** the drawing on the page and the PDF, the SVG or the PNG come from the same place, and a test compares the two;
-- **old projects open the same:** only a project that uses the free page or the new objects moves to a format that v1.4.9 does not open.
+- **old projects still open:** the notes and the arrows of a figure become objects, always in front of the graphs. Only a project that uses the free page or the new objects moves to a format that v1.4.9 does not open.
 
 v1.4.9 is the one with the graphs: the magnet that finds the zeros and peaks of the wave, the appearance of each trace and eight new loading screens:
 
@@ -199,6 +199,6 @@ v1.1 brings SH-Analyzer in English, installers for macOS and for the other Linux
 - **Figures:** the magnifier with Ctrl and dragging on the data (the stretch becomes the inset), the double-click that brings the limits back, the recipes (time and spectrum; the open views in a grid), the curve's quick menu in the legend, the page shortcuts and the Bode with error bars.
 - **And more:** "Report a problem…" (Ctrl+K) gathers what helps understand an error in a `.zip` (without the captures or the project); the crosshair linked between time and the maps; quality indices 2.2 times faster; the board's ADC profile, ready for the AD7606C.
 
-Projects stay in format 9, the one from v1.0.
+Projects stay in format 9, the one from v1.0; only a project that uses the free page or the new objects moves to format 10, which v1.5.0 and later open.
 
 SH-Analyzer is distributed under the **PolyForm Noncommercial 1.0.0**.
