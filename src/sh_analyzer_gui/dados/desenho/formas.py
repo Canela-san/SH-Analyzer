@@ -9,14 +9,11 @@ formas vão para o Matplotlib (``recursos/formas_da_figura.py``: a prévia, o PD
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
 from .. import codigo_qr
-from ..figura import Estilo
 from ..objetos_da_pagina import Objeto, Trecho
 from .base import FAMILIAS_DO_MATPLOTLIB
 from .contornos import (
@@ -33,6 +30,7 @@ from .contornos import (
     retangulo,
     saida_do_contorno,
 )
+from .resolvido import Contexto, EntradaDaLegenda, Resolvido
 from .texto_da_pagina import MM_POR_PT, Bloco, arrumar_o_texto, no_latex
 from .tracos_das_formas import encurtar, forma, linha_com_pontas
 
@@ -41,56 +39,6 @@ PARTE = {"esquerda": 0.0, "centro": 0.5, "direita": 1.0, "cima": 0.0, "meio": 0.
 """Que parte do que sobra na caixa fica antes do texto."""
 FOLGA_DA_SETA_PT = 3.0
 """Entre o texto sem forma e a seta que sai dele."""
-
-
-@dataclass(frozen=True)
-class EntradaDaLegenda:
-    """Um traço na legenda solta."""
-
-    nome: str
-    cor: str
-    espessura: float
-    tracejado: tuple[float, ...] | None = None  # em espessuras da linha; None: contínuo; (): sem linha
-    marcador: str = ""
-
-
-@dataclass(frozen=True)
-class Contexto:
-    """O que o objeto precisa saber da figura."""
-
-    estilo: Estilo
-    latex: bool = False
-    entradas: Callable[[Objeto], list[EntradaDaLegenda]] = lambda _o: []
-    sem_imagem: str = "Imagem não encontrada: {}"
-    seguro: Callable[[str], str] = str
-
-
-@dataclass(frozen=True)
-class Resolvido:
-    """As formas do objeto e a caixa dele, em mm, sem o giro (``giro``, em volta do meio dela)."""
-
-    formas: list[dict]
-    caixa: tuple[float, float, float, float]
-    giro: float = 0.0
-    dentro: tuple[float, float, float, float] | None = None  # a caixa do texto, para o editor no lugar
-
-    @property
-    def centro(self) -> tuple[float, float]:
-        x, y, largura, altura = self.caixa
-        return x + largura / 2, y + altura / 2
-
-    @property
-    def cantos(self) -> list[tuple[float, float]]:
-        """Os quatro cantos da caixa na página, já girados, a partir do de cima e da esquerda, em sentido horário."""
-        x, y, largura, altura = self.caixa
-        retos = [(x, y), (x + largura, y), (x + largura, y + altura), (x, y + altura)]
-        return girar_pontos(retos, self.centro, self.giro)
-
-    @property
-    def limites(self) -> tuple[float, float, float, float]:
-        """``(x0, y0, x1, y1)`` do que a caixa girada ocupa."""
-        xs, ys = zip(*self.cantos, strict=True)
-        return min(xs), min(ys), max(xs), max(ys)
 
 
 # ------------------------------------------------------------------ os objetos

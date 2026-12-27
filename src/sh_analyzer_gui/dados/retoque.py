@@ -18,6 +18,7 @@ que ele esperava (a legenda que a figura antiga não tinha): então a página ta
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import fields
 
 from .desenho.aparencia import aplicar_o_estilo
@@ -44,11 +45,13 @@ def so_retoque(antes: Figura, depois: Figura) -> bool:
         return False
     if [p.id for p in antes.paineis] != [p.id for p in depois.paineis]:
         return False
-    return all(_painel_so_retoque(a, d) for a, d in zip(antes.paineis, depois.paineis, strict=True))
+    return all(painel_so_retoque(a, d) for a, d in zip(antes.paineis, depois.paineis, strict=True))
 
 
-def _painel_so_retoque(a: Painel, d: Painel) -> bool:
-    if any(getattr(a, f.name) != getattr(d, f.name) for f in fields(Painel) if f.name not in CAMPOS):
+def painel_so_retoque(a: Painel, d: Painel, neutros: Collection[str] = ()) -> bool:
+    """Se o painel ``d`` difere de ``a`` só no que o retoque troca (e nos campos ``neutros``)."""
+    fora = {*CAMPOS, *neutros}
+    if any(getattr(a, f.name) != getattr(d, f.name) for f in fields(Painel) if f.name not in fora):
         return False
     if a.legenda != d.legenda and not (a.legenda in LEGENDAS_DO_RETOQUE and d.legenda in LEGENDAS_DO_RETOQUE):
         return False
@@ -61,19 +64,32 @@ def retocar(pagina: PaginaDesenhada, antes: Figura, depois: Figura) -> bool:
     desenhada de novo (nada foi trocado)."""
     if not so_retoque(antes, depois):
         return False
-    mudados = [(a, d) for a, d in zip(antes.paineis, depois.paineis, strict=True) if a != d]
-    for a, d in mudados:
-        if a.legenda != d.legenda and not _legendas(pagina, d.id):
-            return False  # a legenda que a página não tem (a automática com um traço só)
+    mudados = {d.id for a, d in zip(antes.paineis, depois.paineis, strict=True) if a != d}
+    if not pode_retocar(pagina, antes, depois, mudados):
+        return False
+    retocar_os_paineis(pagina, antes, depois, mudados)
+    return True
+
+
+def _pares(antes: Figura, depois: Figura, ids: Collection[str]) -> list[tuple[Painel, Painel]]:
+    de_antes = {p.id: p for p in antes.paineis}
+    return [(de_antes[p.id], p) for p in depois.paineis if p.id in ids]
+
+
+def pode_retocar(pagina: PaginaDesenhada, antes: Figura, depois: Figura, ids: Collection[str]) -> bool:
+    """Se a página tem as legendas que o retoque dos painéis ``ids`` precisa (a automática com um traço só não existe)."""
+    return all(a.legenda == d.legenda or _legendas(pagina, d.id) for a, d in _pares(antes, depois, ids))
+
+
+def retocar_os_paineis(pagina: PaginaDesenhada, antes: Figura, depois: Figura, ids: Collection[str]) -> None:
     with no_estilo(pagina.rc):
-        for a, d in mudados:
+        for a, d in _pares(antes, depois, ids):
             if a.tracos != d.tracos:
                 _retocar_os_tracos(pagina, d)
             if (a.legenda, a.legenda_xy) != (d.legenda, d.legenda_xy):
                 _retocar_a_legenda(pagina, d)
             if a.deslocamentos != d.deslocamentos:
                 _retocar_os_textos(pagina, a, d)
-    return True
 
 
 def _eixos(pagina: PaginaDesenhada, id_do_painel: str) -> list:

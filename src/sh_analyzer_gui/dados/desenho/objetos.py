@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import partial
+from typing import Any
 
 import numpy as np
 
@@ -28,6 +29,7 @@ class ObjetoDesenhado:
     objeto: Objeto
     resolvido: Resolvido
     artistas: list = field(default_factory=list)
+    deslocamento: Any = None  # a transformação a mais (pixels): a camada dele tem outra origem
 
 
 def eixos_da_camada(eixos: Iterable) -> list:
@@ -82,11 +84,10 @@ def contexto_da_figura(figura: Figura, grupos: dict[str, list], latex: bool) -> 
     )
 
 
-def por_os_objetos(
-    mpl, figura: Figura, ctx: Contexto, ids: Iterable[str] | None = None, deslocamento_de: Callable | None = None
-) -> dict[str, ObjetoDesenhado]:
-    """Desenha em ``mpl`` os objetos ``ids`` (``None``: todos) que aparecem. ``deslocamento_de(id)``: a transformação a mais
-    de cada um (as camadas da prévia)."""
+def por_os_objetos(mpl, figura: Figura, ctx: Contexto, ids: Iterable[str] | None = None) -> dict[str, ObjetoDesenhado]:
+    """Desenha em ``mpl`` os objetos ``ids`` (``None``: todos) que aparecem."""
+    from matplotlib.transforms import Affine2D
+
     alturas = {i: k for k, i in enumerate(figura.em_camadas())}
     quais = None if ids is None else set(ids)
     saida = {}
@@ -94,13 +95,13 @@ def por_os_objetos(
         if o.oculto or (quais is not None and o.id not in quais):
             continue
         resolvido = resolver(o, ctx)
-        extra = deslocamento_de(o.id) if deslocamento_de is not None else None
+        extra = Affine2D()
         artistas = desenhar_as_formas(
             mpl, resolvido.formas, (figura.largura_mm, figura.altura_mm), 10.0 * alturas[o.id], extra
         )
         for a in artistas:
             a._sh_objeto = o.id
-        saida[o.id] = ObjetoDesenhado(o, resolvido, artistas)
+        saida[o.id] = ObjetoDesenhado(o, resolvido, artistas, extra)
     return saida
 
 

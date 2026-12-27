@@ -14,6 +14,7 @@ Uso (o fontTools vem com o Matplotlib)::
 from __future__ import annotations
 
 import math
+import sys
 from pathlib import Path
 
 from fontTools.pens.transformPen import TransformPen
@@ -92,4 +93,4 @@ def gerar(saida: str, peso: int, italico: bool) -> Path:
 if __name__ == "__main__":
     for saida, peso, italico in SAIDAS:
         arquivo = gerar(saida, peso, italico)
-        print(f"{arquivo.name}: {arquivo.stat().st_size // 1024} KiB")
+        sys.stdout.write(f"{arquivo.name}: {arquivo.stat().st_size // 1024} KiB\n")

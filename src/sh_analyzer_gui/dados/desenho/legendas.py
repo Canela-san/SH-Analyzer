@@ -182,12 +182,12 @@ def _ocupacao(pontos: np.ndarray, colunas: int, linhas: int) -> np.ndarray:
     return grade
 
 
-def _assentar_as_legendas(mpl) -> None:
+def _assentar_as_legendas(mpl, eixos: list | None = None) -> None:
     """O canto de cada legenda automática, depois dos dados: o que cobre menos células da grade por onde as linhas
     passam, fora do inset. O "best" do Matplotlib decidia pelos vértices desenhados, que a redução M4 faz diferentes
     em cada dpi: a PNG e o PDF da mesma figura punham a legenda em cantos diferentes, às vezes em cima do inset (que
-    ele não considera)."""
-    for eixo in mpl.axes:
+    ele não considera). ``eixos``: só os destes (os painéis montados de novo)."""
+    for eixo in mpl.axes if eixos is None else eixos:
         legenda = eixo.get_legend()
         if legenda is not None and getattr(legenda, "_sh_melhor", False):
             legenda.set_loc(_canto_mais_livre(_grade_das_linhas(mpl, eixo), getattr(eixo, "_sh_inset", None)))

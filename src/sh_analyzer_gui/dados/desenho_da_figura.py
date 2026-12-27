@@ -12,7 +12,7 @@ import threading
 import weakref
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 from supraharmonicos.api import Cancelado
@@ -99,10 +99,6 @@ from .espectros import envoltoria_log
 from .figura import Figura
 from .piramide import Piramide
 from .projeto import VistaSalva
-
-if TYPE_CHECKING:
-    pass
-
 
 LOTE_DO_M4 = 1 << 23  # amostras lidas de uma vez na redução exata (~64 MB em float64)
 
@@ -247,8 +243,7 @@ def _desenhar(
             _legenda_unica(mpl, figura, [eixos_do_painel[pl.painel.id] for pl in planos])
         _assentar_as_legendas_livres(mpl)
         if latex:
-            for texto in (t for t in mpl.findobj(Text) if isinstance(t, Text)):
-                texto.set_text(para_o_latex(texto.get_text()))
+            _para_o_latex(mpl.findobj(Text))
         # A segunda passada: com o leiaute feito, cada curva reduzida nas colunas dos pixels do eixo dela, no dpi
         # de saída.
         mpl.draw_without_rendering()
@@ -284,6 +279,13 @@ def _desenhar(
         objetos=objetos,
         fundo=fundo,
     )
+
+
+def _para_o_latex(artistas) -> None:
+    from matplotlib.text import Text
+
+    for texto in (t for t in artistas if isinstance(t, Text)):
+        texto.set_text(para_o_latex(texto.get_text()))
 
 
 REDUZIDAS_GUARDADAS = 48
