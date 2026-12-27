@@ -4,7 +4,7 @@ O que mudou em cada versão, da mais nova para a mais velha, no formato [Keep a 
 Gerado das novidades do aplicativo por `empacotamento/changelog.py`: edite o `src/sh_analyzer_gui/recursos/novidades.md`, e não este arquivo.
 As versões anteriores à v1.1.0 estão na [página das releases](https://github.com/Canela-san/SH-Analyzer/releases).
 
-## [1.5.0] - 2026-12-26
+## [1.5.0] - 2026-12-27
 
 A v1.5.0 é a do estúdio: a área Figuras foi refeita, e agora um artigo, um slide, um pôster ou um banner se monta com o mouse, na própria página:
 

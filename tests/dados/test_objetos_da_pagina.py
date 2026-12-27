@@ -155,6 +155,6 @@ def test_a_pagina_maior_leva_ate_o_que_esta_longe_dela():
     """Um objeto muito fora da página não impede a troca do modelo: ele para no limite do lugar."""
     longe = Objeto("longe", "retangulo", x=-4000.0, y=9000.0, largura=900.0, altura=900.0, raio_mm=900.0)
     f = fig.nova("f", "F", "ieee_1").com(objetos=(longe,))
-    grande = fig.trocar_modelo(f, "a0").item("longe")
+    (grande,) = fig.trocar_modelo(f, "a0").objetos
     assert (grande.x, grande.y) == (-5000.0, 10000.0)
     assert grande.largura == grande.altura == grande.raio_mm == 5000.0

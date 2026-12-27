@@ -49,6 +49,6 @@ def test_a_imagem_do_png_e_a_que_o_qt_abre():
     pixels = np.random.default_rng(2).integers(0, 255, (37, 53, 3), np.uint8)
     saida = io.BytesIO()
     Image.fromarray(pixels, "RGB").save(saida, format="PNG", dpi=(300, 300))
-    nossa, do_qt = at.imagem_do_png(saida.getvalue()), QImage.fromData(saida.getvalue(), "PNG")
+    nossa, do_qt = at.imagem_do_png(saida.getvalue()), QImage.fromData(saida.getvalue())
     assert nossa.convertToFormat(QImage.Format.Format_RGB32) == do_qt.convertToFormat(QImage.Format.Format_RGB32)
     assert nossa.dotsPerMeterX() == do_qt.dotsPerMeterX() == 11811

@@ -172,6 +172,7 @@ def test_numa_tela_com_escala_o_arrasto_caro_usa_colunas_largas(vista, qtbot, mo
     monkeypatch.setattr(TracoLOD, "_colunas_visiveis", lambda self: setattr(self, "_dpr", 2.0) or 2556)
     item.recalcular()
     faixa, inteiras = item.ciclos[3], len(item.consulta)
+    item._custo_ms = 0.0  # o medido aqui dependeria de o computador estar livre
     vista.vista.setXRange(0.0, SEGUNDOS + 0.01, padding=0)
     item._parou.setInterval(60_000)  # a espera para voltar não corre contra o teste
     consultas = item.recalculos
