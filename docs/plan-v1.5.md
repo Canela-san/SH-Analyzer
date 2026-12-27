@@ -352,6 +352,10 @@ O que saiu diferente do planejado:
 - **FIG-06:** a aba Símbolos entra com a biblioteca dela (FIG-09, na onda 4).
 - **FIG-07:** a figura nova reaproveita o espectro que o projeto já tem; o de Welch só é aberto quando não há nenhum.
 - **A régua:** ela se redesenhava a cada quadro de um arrasto. Guardada pronta, mover caiu de 5,1 para 2,7 ms.
+- **As ações ao acaso:** mais de 15 mil arrastos, teclas, menus e desfazer sorteados acharam dois defeitos antes de publicar: um
+  desenho atrasado trocava a figura da folha, e colar sem nada copiado dava erro. Os dois têm teste.
+- **Copiar um banner** parava a tela por 0,5 s no fim; agora, por no máximo 0,15 s. **Fica para a onda 5:** o SVG e o PDF de uma folha
+  grande ainda criam uma imagem inteira que não usam (até 600 MB num banner), e copiar várias vezes seguidas empilha as cópias.
 
 ### 5.2 A proposta
 
