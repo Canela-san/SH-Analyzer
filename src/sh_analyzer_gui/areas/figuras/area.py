@@ -696,6 +696,8 @@ class AreaDeFiguras(QWidget):
             self._mudadas.add(atual.id)
         if self.figura_id not in {f.id for f in figuras}:
             self.figura_id = figuras[0].id if figuras else None
+        if self._na_mao is not None and self._na_mao.id != self.figura_id:
+            self._na_mao = None  # o gesto era na figura que deixou de ser a escolhida
         figura = self.figura
         if figura is not None and self.painel_id not in {p.id for p in figura.paineis}:
             self.painel_id = figura.em_ordem()[0].id if figura.paineis else None
@@ -1898,7 +1900,7 @@ class AreaDeFiguras(QWidget):
             pdf = em_bytes(
                 figura, vistas, colhidos, OpcoesDeExportacao("pdf"), progresso=lambda f: progresso(2 / 3 + f / 3), **kw
             )
-            return png, svg, pdf
+            return png, svg, pdf, area_de_transferencia.imagem_do_png(png)
 
         self.exportacao.definir_ocupada(True, self.tr("Copiando…"))
         return self.tarefas.iniciar(
@@ -1917,12 +1919,9 @@ class AreaDeFiguras(QWidget):
             if tarefa.estado == "falhou":
                 Toast.mostrar(self.window(), self.tr("A figura não foi copiada: {}").format(tarefa.erro), "erro")
             return
-        png, svg, pdf = tarefa.resultado
+        png, svg, pdf, imagem = tarefa.resultado
         # O PDF é o que o LibreOffice e o Inkscape colam como vetor (o SVG, o Inkscape também).
-        area_de_transferencia.copiar(
-            {"image/png": png, "image/svg+xml": svg, "application/pdf": pdf},
-            QImage.fromData(png, "PNG"),  # pyright: ignore[reportArgumentType]  # o nome do formato, em texto
-        )
+        area_de_transferencia.copiar({"image/png": png, "image/svg+xml": svg, "application/pdf": pdf}, imagem)
         Toast.mostrar(self.window(), self.tr("Figura copiada (PNG, SVG e PDF)"), "sucesso")
         self.copiada.emit()
 
@@ -2010,6 +2009,8 @@ class AreaDeFiguras(QWidget):
         if tarefa.estado != "concluida" or (geracao != self._geracao and not em_gesto):
             return
         _desenhista, _assinatura, pronta, avisos = tarefa.resultado
+        if pronta.figura.id != self.figura_id:  # a prévia de um gesto na figura que era a escolhida
+            return
         self._mostrar_o_desenho(pronta, avisos, em_gesto)
         if avisos is None and not meia and not em_gesto:
             self.espera_da_conferencia.start()  # a conferência depois, com a mão parada

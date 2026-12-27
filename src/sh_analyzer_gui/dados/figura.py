@@ -43,7 +43,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import objetos_da_pagina as objs
 from .objetos_da_pagina import Objeto
-from .valores_da_figura import ESPESSURA_PT, TAMANHO_PT, FiguraInvalida, numeros
+from .valores_da_figura import ESPESSURA_PT, TAMANHO_PT, FiguraInvalida, numeros, prender
 from .valores_da_figura import booleano as _booleano
 from .valores_da_figura import cor_em_hexa as _cor
 from .valores_da_figura import no_intervalo as _no_intervalo
@@ -946,20 +946,19 @@ def _objetos_na_pagina(f: Figura, largura_mm: float, altura_mm: float, escala: f
     def levar(o: Objeto) -> Objeto:
         cx, cy = (o.x + o.largura / 2) * kx, (o.y + o.altura / 2) * ky
         largura, altura = o.largura * escala, o.altura * escala
-        campos: dict[str, Any] = {
-            "x": cx - largura / 2,
-            "y": cy - altura / 2,
-            "largura": largura,
-            "altura": altura,
+        campos: dict[str, Any] = {  # o que está muito longe da página para no limite, e não impede a troca
+            "x": prender(cx - largura / 2, objs.LUGAR_MM),
+            "y": prender(cy - altura / 2, objs.LUGAR_MM),
+            "largura": prender(largura, objs.LADO_MM),
+            "altura": prender(altura, objs.LADO_MM),
             "alvo": (o.alvo[0] * kx, o.alvo[1] * ky) if o.alvo is not None else None,
         }
         if escala != 1.0:
-            menor, maior = TAMANHO_PT
-            campos["espessura_pt"] = min(o.espessura_pt * escala, 100.0)
-            campos["raio_mm"] = o.raio_mm * escala
+            campos["espessura_pt"] = prender(o.espessura_pt * escala, objs.ESPESSURA_DO_OBJETO_PT)
+            campos["raio_mm"] = prender(o.raio_mm * escala, objs.LADO_MM)
             campos["margem_mm"] = min(o.margem_mm * escala, 500.0)
             if o.tamanho_pt:
-                campos["tamanho_pt"] = min(max(o.tamanho_pt * escala, menor), maior)
+                campos["tamanho_pt"] = prender(o.tamanho_pt * escala, TAMANHO_PT)
         return replace(o, **campos)
 
     return tuple(levar(o) for o in f.objetos)

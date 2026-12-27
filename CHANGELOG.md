@@ -17,7 +17,8 @@ A v1.5.0 é a do estúdio: a área Figuras foi refeita, e agora um artigo, um sl
 - **as camadas:** uma lista para mudar a ordem, esconder, travar e dar nome a cada item, com grupos e copiar e colar entre as figuras;
 - **a figura nova já publicável:** o + traz três ciclos da rede e o espectro de Welch, com os títulos e as unidades;
 - **a tela igual ao arquivo:** o desenho na página e o PDF, o SVG ou o PNG saem do mesmo lugar, e um teste compara os dois;
-- **os projetos antigos continuam abrindo:** as notas e as setas de uma figura viram objetos, sempre na frente dos gráficos. Só o projeto que usa a página livre ou os objetos novos passa a um formato que a v1.4.9 não abre.
+- **os projetos antigos continuam abrindo:** as notas e as setas de uma figura viram objetos, sempre na frente dos gráficos. Só o projeto que usa a página livre ou os objetos novos passa a um formato que a v1.4.9 não abre;
+- **o espectro sem riscos claros:** com o "Valores" ligado, a faixa embaixo da curva não fica mais clara por onde o mouse passa. E copiar um banner não para mais a tela.
 
 ## [1.4.9] - 2026-12-26
 

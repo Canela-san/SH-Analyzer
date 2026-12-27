@@ -9,7 +9,8 @@ v1.5.0 is the one with the studio: the Figures area was rebuilt, and now a paper
 - **the layers:** a list to change the order, hide, lock and name each item, with groups and copy and paste between figures;
 - **the new figure ready to publish:** + brings three cycles of the mains and the Welch spectrum, with the titles and the units;
 - **the screen same as the file:** the drawing on the page and the PDF, the SVG or the PNG come from the same place, and a test compares the two;
-- **old projects still open:** the notes and the arrows of a figure become objects, always in front of the graphs. Only a project that uses the free page or the new objects moves to a format that v1.4.9 does not open.
+- **old projects still open:** the notes and the arrows of a figure become objects, always in front of the graphs. Only a project that uses the free page or the new objects moves to a format that v1.4.9 does not open;
+- **the spectrum without light streaks:** with "Values" on, the band under the curve no longer gets lighter where the mouse passes. And copying a banner no longer stops the screen.
 
 v1.4.9 is the one with the graphs: the magnet that finds the zeros and peaks of the wave, the appearance of each trace and eight new loading screens:
 

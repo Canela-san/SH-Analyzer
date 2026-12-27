@@ -98,6 +98,14 @@ def test_apagar_duplicar_copiar_e_colar_pelo_teclado(area, qtbot):  # noqa: F811
     assert area.projeto.pilha.index() == n
 
 
+def test_colar_com_a_area_de_transferencia_sem_nada(area, monkeypatch):  # noqa: F811
+    """Sem nada copiado, o sistema pode não dar dados nenhuns (o Wayland, com a janela sem o foco)."""
+    monkeypatch.setattr(type(QGuiApplication.clipboard()), "mimeData", lambda *_: None)
+    n = area.projeto.pilha.index()
+    area.itens.colar()
+    assert area.projeto.pilha.index() == n
+
+
 def test_por_e_colar_uma_imagem(area, tmp_path):  # noqa: F811
     imagem = QImage(200, 100, QImage.Format.Format_RGB32)
     imagem.fill(QColor("#336699"))

@@ -256,6 +256,24 @@ def test_a_vista_de_espectro_mostra_o_desenho_de_agora(aberto, qtbot, semente):
     )
 
 
+def test_um_pedaco_repintado_e_igual_ao_desenho_inteiro(aberto, qtbot):
+    """O cursor e a etiqueta do "Valores" repintam tiras estreitas da faixa translúcida do espectro. Duas colunas que
+    caem no mesmo pixel não somam a transparência: era a moldura clara onde o mouse passava."""
+    _janela, _vista_tempo, _tempo, espectro = aberto
+    grafico, rng = espectro.grafico, random.Random(1)
+    qtbot.wait(300)
+    area, topo = grafico.viewport(), grafico.window()
+    canto = grafico.mapTo(topo, QPoint(0, 0))
+    inteiro = _rgb(grafico.grab().toImage())
+    for _ in range(60):
+        largura, altura = rng.choice([(3, 200), (150, 24), (1, 100), (40, 40)])
+        x, y = rng.randrange(60, area.width() - largura), rng.randrange(100, area.height() - altura)
+        area.repaint(x, y, largura, altura)
+        tela = topo.screen().grabWindow(topo.winId(), canto.x(), canto.y(), grafico.width(), grafico.height())
+        outros = int((np.abs(_rgb(tela.toImage()) - inteiro).max(axis=2) > 8).sum())
+        assert outros == 0, f"{outros} pixels mudaram ao repintar {largura} x {altura} em ({x}, {y})"
+
+
 def test_a_comparacao_pega_a_tela_velha(qapp, qtbot):
     """O próprio detector: um item que muda o desenho sem pedir a repintura deixa a tela diferente do desenho."""
     import pyqtgraph as pg

@@ -303,7 +303,7 @@ class EditorDeItens(QObject):
             for caminho in imagens:
                 self.por_uma_imagem(Path(caminho))
             return
-        texto = dados.text()
+        texto = dados.text() if dados is not None else ""  # sem nada copiado, o sistema pode não dar os dados
         self._coladas = self._coladas + 1 if texto == self._copiado else 1
         novos: list[str] = []
 

@@ -9,6 +9,7 @@ import json
 import re
 import shutil
 import subprocess
+import threading
 from xml.etree import ElementTree
 
 import numpy as np
@@ -151,6 +152,27 @@ def test_a_imagem_na_memoria_e_a_do_arquivo(tmp_path, dados):
         )
         == no_arquivo
     )
+
+
+@pytest.mark.parametrize("formato", ["png", "tiff"])
+def test_comprimir_a_imagem_nao_segura_o_desenho_da_tela(dados, monkeypatch, formato):
+    """Um banner leva segundos para comprimir: a trava do Matplotlib já está solta, e a página da tela se desenha."""
+    livres, gravar = [], Image.Image.save
+
+    def espiar(imagem, *a, **kw):
+        def tentar():
+            livres.append(dd.TRAVA_DO_MATPLOTLIB.acquire(timeout=0.2))
+            if livres[-1]:
+                dd.TRAVA_DO_MATPLOTLIB.release()
+
+        outra = threading.Thread(target=tentar)
+        outra.start()
+        outra.join()
+        return gravar(imagem, *a, **kw)
+
+    monkeypatch.setattr(Image.Image, "save", espiar)
+    assert ex.em_bytes(FIGURA, VISTAS, dados, OpcoesDeExportacao(formato, dpi=300))
+    assert livres and all(livres)
 
 
 @pytest.mark.parametrize(

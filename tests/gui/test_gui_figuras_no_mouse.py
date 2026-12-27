@@ -189,3 +189,18 @@ def test_as_guias_o_tab_e_a_edicao_no_lugar(janela, qtbot, tmp_path):  # noqa: F
     _redesenhada(qtbot, area, lambda: qtbot.keyClick(folha.editor.campo, Qt.Key.Key_Return))
     assert _painel(area).estilo_do_traco(entrada.chave).nome == "V da rede"
     assert any(e.tipo == "entrada" and e.texto == "V da rede" for e in folha.elementos)
+
+
+def test_o_desenho_atrasado_nao_troca_a_figura_da_folha(janela, qtbot, tmp_path):  # noqa: F811
+    """A prévia de um gesto se desenha em segundo plano: se ela chega depois de outra figura ter sido escolhida, a
+    folha continua na escolhida (com a velha, o gesto seguinte mudaria a figura errada)."""
+    area = _figura_com_dois_tracos(janela, qtbot, tmp_path)
+    folha, primeira = area.pagina.folha, area.figura
+    area._previa_da_mao(primeira.com(altura_mm=primeira.altura_mm + 5.0))
+    qtbot.waitUntil(lambda: area._desenhando is not None, timeout=ESPERA_MS)
+    segunda = area.nova_figura()
+    na_folha = []
+    mostrar = folha.mostrar
+    folha.mostrar = lambda *a: (mostrar(*a), na_folha.append(folha.figura.id))
+    qtbot.waitUntil(lambda: folha.pronta is not None and folha.pronta.figura.id == segunda.id, timeout=ESPERA_MS)
+    assert set(na_folha) == {segunda.id} != {primeira.id}

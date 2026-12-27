@@ -646,8 +646,14 @@ class TracoLOD(pg.GraphicsObject):
     def _pintar_as_colunas(self, p: QPainter, x: np.ndarray, um: np.ndarray, outro: np.ndarray, cor: QColor) -> bool:
         """As colunas em ``x``, de ``um`` a ``outro`` (``colunas.pintar_as_colunas``). ``False``: nada foi pintado."""
         t = p.transform()
-        if t.m12() or t.m21() or abs(t.m22() * float((outro - um).sum())) * self._dpr * self._passo < AREA_PEQUENA:
+        if t.m12() or t.m21():
             return False
+        # Poucas colunas opacas saem mais rápido como linhas. As translúcidas, nunca: duas no mesmo pixel somariam a
+        # transparência, e o pedaço que um cursor repinta ficaria mais claro que o resto.
+        if cor.alpha() == 255 and p.opacity() >= 1:
+            area = abs(t.m22() * float((outro - um).sum())) * self._dpr * self._passo
+            if area < AREA_PEQUENA:
+                return False
         um, outro = (um * t.m22() + t.dy()) * self._dpr, (outro * t.m22() + t.dy()) * self._dpr
         x = (x * t.m11() + t.dx()) * self._dpr
         p.save()

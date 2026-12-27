@@ -275,11 +275,14 @@ class Folha(QWidget):
         p.end()
 
     def mostrar(self, pronta: PaginaPronta, razao: float = 1.0) -> None:
-        """O desenho novo. ``razao``: os pixels dele em cada pixel lógico da folha."""
+        """O desenho novo. ``razao``: os pixels dele em cada pixel lógico da folha. O de outra figura (pedido antes de
+        a escolhida mudar) não entra: a folha segue a do projeto."""
+        if self._figura is not None and self._figura.id != pronta.figura.id:
+            return
         self.parar_de_esperar()
         self.pronta, self.razao = pronta, razao
         self.caixas, self.dpi, self.elementos = dict(pronta.caixas), pronta.dpi, list(pronta.elementos)
-        if self._figura is None or self._figura.id != pronta.figura.id:
+        if self._figura is None:
             self.figura = pronta.figura
         self._pendente = None
         self.elemento = self._de_novo(self.elemento)

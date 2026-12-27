@@ -370,8 +370,13 @@ jobs:
           mkdir -p "$palco" "$RUNNER_TEMP/saida"
           ditto "$RUNNER_TEMP/sh-analyzer/dist/SH-Analyzer.app" "$palco/SH-Analyzer.app"
           ln -s /Applications "$palco/Applications"
-          hdiutil create -volname "SH-Analyzer" -srcfolder "$palco" -ov -format UDZO \
-            "$RUNNER_TEMP/saida/sh-analyzer-${{ steps.versao.outputs.versao }}-macos-${{ matrix.arquitetura }}.dmg"
+          dmg="$RUNNER_TEMP/saida/sh-analyzer-${{ steps.versao.outputs.versao }}-macos-${{ matrix.arquitetura }}.dmg"
+          # O macOS do runner às vezes segura a imagem por um instante ("Resource busy"): até cinco tentativas.
+          for tentativa in 1 2 3 4 5; do
+            hdiutil create -volname "SH-Analyzer" -srcfolder "$palco" -ov -format UDZO "$dmg" && break
+            (( tentativa < 5 )) || exit 1
+            sleep $(( tentativa * 10 ))
+          done
           ls -l "$RUNNER_TEMP/saida"
 
       # Como um usuário: abre o .dmg, arrasta o .app para os Aplicativos dele e o abre (a versão e a janela sem tela).

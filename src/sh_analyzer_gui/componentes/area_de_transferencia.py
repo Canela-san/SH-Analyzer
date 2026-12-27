@@ -12,7 +12,9 @@ fechar (no Linux, ela já só vivia com ele, a menos de um gerenciador de área 
 from __future__ import annotations
 
 import atexit
+import io
 
+import numpy as np
 import shiboken6
 from PySide6.QtCore import QByteArray, QMimeData
 from PySide6.QtGui import QGuiApplication, QImage
@@ -35,6 +37,22 @@ def copiar(formatos: dict[str, bytes], imagem: QImage | None = None) -> None:
     if not _registrado:
         atexit.register(limpar_o_que_e_nosso)
         _registrado = True
+
+
+def imagem_do_png(png: bytes) -> QImage:
+    """O ``png`` (RGB) aberto, para chamar numa tarefa: o ``QImage.fromData`` segura o GIL até o fim, em qualquer thread, e
+    a interface parava 0,5 s ao copiar um banner. O Pillow o solta enquanto abre."""
+    from PIL import Image  # sob demanda: a janela abre sem ele
+
+    with Image.open(io.BytesIO(png)) as aberta:
+        pixels = np.asarray(aberta.convert("RGB"))
+        dpi = aberta.info.get("dpi")
+    altura, largura = pixels.shape[:2]
+    imagem = QImage(pixels.data, largura, altura, 3 * largura, QImage.Format.Format_RGB888).copy()
+    if dpi:
+        imagem.setDotsPerMeterX(round(dpi[0] / 0.0254))
+        imagem.setDotsPerMeterY(round(dpi[1] / 0.0254))
+    return imagem
 
 
 def limpar_o_que_e_nosso() -> None:

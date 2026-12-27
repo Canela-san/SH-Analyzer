@@ -21,6 +21,11 @@ def no_intervalo(valor, intervalo: tuple[float, float], o_que: str) -> float:
     return float(valor)
 
 
+def prender(valor: float, intervalo: tuple[float, float]) -> float:
+    """``valor``, ou o limite do ``intervalo`` que ele passou."""
+    return min(max(valor, intervalo[0]), intervalo[1])
+
+
 def booleano(valor, o_que: str) -> bool:
     if not isinstance(valor, bool):
         raise FiguraInvalida(f"{o_que} tem de ser verdadeiro ou falso: {valor!r}")
@@ -55,4 +60,5 @@ __all__ = [
     "cor_em_hexa",
     "no_intervalo",
     "numeros",
+    "prender",
 ]

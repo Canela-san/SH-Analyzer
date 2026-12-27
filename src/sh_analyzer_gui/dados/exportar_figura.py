@@ -249,19 +249,19 @@ def gravar(
     formato, dpi = opcoes.dados_do_formato, opcoes.dpi_efetivo
     criador = f"SH-Analyzer {aplicativo}".strip()
     rc = parametros_da_gravacao(pagina, figura, opcoes)
+    pixels = None
     try:
         with no_estilo(rc):
             if formato.id == "pgfplots":
                 pgfplots.gravar(pagina, figura, destino, criador=criador, proveniencia=proveniencia)
             elif formato.id == "pgf" and isinstance(destino, (str, Path)):
                 _pgf_no_arquivo(pagina, Path(destino), dpi, proveniencia)
+            elif formato.vetorial:
+                _gravar(destino, _vetorial(pagina, figura, opcoes, criador, proveniencia))
             else:
-                conteudo = (
-                    _vetorial(pagina, figura, opcoes, criador, proveniencia)
-                    if formato.vetorial
-                    else _imagem(pagina, figura, opcoes, criador, proveniencia)
-                )
-                _gravar(destino, conteudo)
+                pixels = _pixels(pagina, figura, opcoes)
+        if pixels is not None:  # já sem a trava do Matplotlib: um banner leva segundos aqui, e a tela se desenha
+            _gravar(destino, _imagem(pixels, figura, opcoes, criador, proveniencia))
     except OSError as erro:
         raise FalhaNaExportacao(f"a figura não foi gravada: {erro}") from erro
     except Exception as erro:
@@ -350,17 +350,23 @@ def _comentario_no_eps(conteudo: bytes, proveniencia: Mapping) -> bytes:
     return conteudo[:fim] + linha + conteudo[fim:]
 
 
-def _imagem(
-    pagina: PaginaDesenhada, figura: Figura, opcoes: OpcoesDeExportacao, criador: str, proveniencia: Mapping | None
-) -> bytes:
-    formato, dpi, caixa = opcoes.formato, opcoes.dpi_efetivo, _com_a_sangria(figura, opcoes)
+def _pixels(pagina: PaginaDesenhada, figura: Figura, opcoes: OpcoesDeExportacao) -> np.ndarray:
+    """A página (com a sangria, se pedida) em RGB."""
+    caixa = _com_a_sangria(figura, opcoes)
     if caixa is None:
         rgba = pagina.pixels()
     else:
         bruto = io.BytesIO()
-        pagina.mpl.savefig(bruto, format="png", dpi=dpi, facecolor="white", bbox_inches=caixa)
+        pagina.mpl.savefig(bruto, format="png", dpi=opcoes.dpi_efetivo, facecolor="white", bbox_inches=caixa)
         rgba = np.asarray(Image.open(bruto).convert("RGB"))
-    imagem = Image.fromarray(np.ascontiguousarray(rgba[..., :3]), "RGB")
+    return np.ascontiguousarray(rgba[..., :3])
+
+
+def _imagem(
+    pixels: np.ndarray, figura: Figura, opcoes: OpcoesDeExportacao, criador: str, proveniencia: Mapping | None
+) -> bytes:
+    formato, dpi = opcoes.formato, opcoes.dpi_efetivo
+    imagem = Image.fromarray(pixels, "RGB")
     saida = io.BytesIO()
     if formato == "png":
         info = PngInfo()
