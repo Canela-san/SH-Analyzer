@@ -32,6 +32,10 @@ class FonteEmbutida:
     origem: str
 
 
+DAS_FIGURAS = ("Inter-Bold.ttf", "Inter-Italic.ttf", "Inter-BoldItalic.ttf")
+"""O negrito e o itálico da Inter nas Figuras: o Matplotlib só lê o peso de fábrica de uma fonte variável. Saem da Inter
+variável pelo ``scripts/gerar_fontes_das_figuras.py``, e o Qt não os registra (a interface usa a variável)."""
+
 EMBUTIDAS = (
     FonteEmbutida(
         "Inter",

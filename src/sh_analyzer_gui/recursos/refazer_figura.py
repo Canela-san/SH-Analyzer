@@ -21,6 +21,9 @@ O ``dados.h5`` descreve a figura como o SH-Analyzer a desenhou, já com o leiaut
 * ``/eixos/NN/insets/KK``: os insets do eixo (a ampliação de um trecho), descritos do mesmo jeito, com a posição na
   fração do eixo (``no_eixo``) e o estilo das linhas de ligação (``ligacoes``).
 
+* ``/objetos/NNN`` (nas figuras com o fundo ou com objetos livres: os textos, as formas, as imagens): ``formas`` (JSON), as
+  formas simples de que o objeto é feito, que o ``formas_da_figura.py`` desenha, e cada imagem na matriz dela.
+
 Os textos são os do ``ax.text`` e as anotações (o texto, a seta e a cota: ``ax.annotate``); as regiões são
 ``ax.axvspan``. A legenda de um eixo aponta as curvas por ``[eixo, linha]`` (a de fora do eixo junta as de várias
 faixas): as legendas são postas depois de todos os eixos.
@@ -77,6 +80,18 @@ def _vetor(grupo: Any, nome: str) -> Any:
     return grupo[nome][:]
 
 
+def _o_desenho_das_formas():
+    """A função do ``formas_da_figura.py`` ao lado deste arquivo (sem depender da pasta em que o Python foi aberto)."""
+    from importlib.util import module_from_spec, spec_from_file_location
+
+    onde = spec_from_file_location("formas_da_figura", AQUI / "formas_da_figura.py")
+    if onde is None or onde.loader is None:
+        raise FileNotFoundError("falta o formas_da_figura.py ao lado deste arquivo")
+    modulo = module_from_spec(onde)
+    onde.loader.exec_module(modulo)
+    return modulo.desenhar_as_formas
+
+
 def montar(dados: h5py.File) -> Figure:
     """A figura do ``dados.h5`` (chame dentro do ``rc_context`` dele: o Matplotlib lê parte do estilo ao desenhar)."""
     atributos: Any = dados.attrs
@@ -89,6 +104,15 @@ def montar(dados: h5py.File) -> Figure:
         ax, legenda = _eixo(figura, grupo)
         eixos.append(ax)
         legendas.append(legenda)
+    if "objetos" in dados:
+        desenhar_as_formas = _o_desenho_das_formas()
+        pagina_mm = [float(v) for v in atributos["pagina_mm"]]
+        for grupo in _grupos(dados, "objetos"):
+            formas = _json(grupo["formas"][()])
+            for forma in formas:
+                if forma["tipo"] == "imagem":
+                    forma["dados"] = _vetor(grupo, forma["dados"])
+            desenhar_as_formas(figura, formas, pagina_mm, float(grupo.attrs["zorder"]))
     for ax, legenda in zip(eixos, legendas):
         if legenda:
             moldura = {
@@ -123,7 +147,7 @@ def _estilo_da_linha(estilo: dict) -> dict:
 
 def _eixo(figura: Figure, grupo: h5py.Group):
     e = _json(grupo.attrs["eixo"])
-    ax = figura.add_axes(e["posicao"])
+    ax = figura.add_axes(e["posicao"], zorder=e.get("zorder", 0.0))
     _montar(ax, grupo, e)
     if "insets" in grupo:
         for g in _grupos(grupo, "insets"):

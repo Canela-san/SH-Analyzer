@@ -341,7 +341,10 @@ _NASCEM: dict[str, dict[str, Any]] = {
 
 def novo(tipo: str, id: str, x: float, y: float, **campos) -> Objeto:
     """Um objeto de ``tipo`` com o jeito de fábrica dele, no lugar ``(x, y)`` (mm)."""
-    return Objeto(id, tipo, x, y, **{**_NASCEM.get(tipo, {}), **campos})
+    nasce = {**_NASCEM.get(tipo, {}), **campos}
+    if tipo in ("qr", "chamada") and "largura" in campos:  # estes são sempre quadrados
+        nasce["altura"] = campos.get("altura", campos["largura"])
+    return Objeto(id, tipo, x, y, **nasce)
 
 
 # ------------------------------------------------------------------ o arquivo de projeto

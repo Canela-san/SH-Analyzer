@@ -12,6 +12,7 @@ artistas do Matplotlib, com o lugar de cada um) e acusa o que a revista recusa o
   :data:`DIFERENCA_MINIMA` no CIELAB.
 * **Um texto por cima de outro** (as caixas desenhadas se cruzam).
 * **Um eixo sem a unidade** (nem o nome), fora as grandezas sem dimensão (a ordem harmônica, a contagem).
+* **Um objeto cortado** pela borda da página: um texto que sai dela, ou qualquer objeto inteiro fora dela.
 * **O LaTeX de verdade pedido e não usado** (não instalado, ou um texto que ele recusou): a figura saiu pelo mathtext.
 
 Cada :class:`Aviso` diz se tem conserto: ``"figura"`` (:func:`corrigir` devolve a figura consertada), ``"exportacao"``
@@ -24,6 +25,7 @@ import re
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from itertools import combinations
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
@@ -31,6 +33,7 @@ import numpy as np
 from .desenho_da_figura import PaginaDesenhada, no_estilo, titulo_do_eixo
 from .exportar_figura import OpcoesDeExportacao
 from .figura import Figura
+from .objetos_da_pagina import Objeto
 from .visao_de_cores import VISOES, simular
 
 MINIMO_DA_LETRA_PT = {"ieee": 8.0, "elsevier": 7.0, "fapesp": 8.0, "slide": 14.0}
@@ -42,7 +45,7 @@ PERFIS_IMPRESSOS = {"ieee", "elsevier", "fapesp"}
 """Os perfis que vão ao papel, talvez em preto e branco: só neles o cinza conta."""
 DIFERENCA_MINIMA = 12.0
 """A distância no CIELAB (ΔE*ab) abaixo da qual duas linhas finas se confundem."""
-TIPOS = ("letra", "linha", "raster", "cores", "sobreposicao", "unidade", "latex")
+TIPOS = ("letra", "linha", "raster", "cores", "sobreposicao", "unidade", "pagina", "latex")
 
 _COM_UNIDADE = re.compile(r"\(.+\)\s*$|\[.+\]\s*$|/\s*\S+\s*$|\$.*\\mathrm.*\$")
 _SEM_DIMENSAO = (
@@ -97,6 +100,7 @@ class Aviso:
     painel: str | None = None  # o painel do aviso (None: a figura toda)
     conserto: str = ""  # "figura", "exportacao" ou "" (só mostrar onde)
     dados: tuple = ()  # o que o conserto precisa (o mínimo, a paleta, os traços)
+    objeto: str | None = None  # o objeto livre do aviso
 
 
 def perfil_da_figura(figura: Figura, perfil: str | None = None) -> str:
@@ -115,13 +119,14 @@ def verificar(
     with no_estilo(pagina.rc):
         renderizador = cast("FigureCanvasAgg", pagina.mpl.canvas).get_renderer()
         do_eixo = {id(ax): pid for pid, eixos in pagina.grupos.items() for ax in eixos}
-        textos = list(_textos(pagina.mpl, do_eixo))
+        textos = [*_textos(pagina.mpl, do_eixo), *_dos_objetos(pagina)]
         avisos = _letras(textos, figura, perfil)
         avisos += _linhas(pagina, figura, do_eixo)
         avisos += _raster(pagina, figura, saidas, perfil, renderizador)
         avisos += _cores(pagina, figura, perfil, do_eixo, rotulos)
         avisos += _sobreposicoes(textos, renderizador, rotulos)
         avisos += _unidades(pagina, figura, rotulos)
+        avisos += _na_pagina(pagina, figura)
     if pagina.aviso_do_latex:
         avisos.append(
             Aviso(
@@ -139,6 +144,7 @@ class _Texto:
     artista: Text
     tipo: str  # _TIPOS_DE_TEXTO
     painel: str | None
+    objeto: str | None = None
 
     @property
     def tamanho_pt(self) -> float:
@@ -166,6 +172,13 @@ def _textos(mpl, do_eixo: dict) -> Iterator[_Texto]:
     yield from (_Texto(t, "textos", None) for t in mpl.texts if _visivel(t))
     for legenda in mpl.legends:
         yield from (_Texto(t, "legenda", None) for t in legenda.get_texts() if _visivel(t))
+
+
+def _dos_objetos(pagina: PaginaDesenhada) -> Iterator[_Texto]:
+    from matplotlib.text import Text
+
+    for id_, d in pagina.objetos.items():
+        yield from (_Texto(a, "textos", None, id_) for a in d.artistas if isinstance(a, Text) and _visivel(a))
 
 
 def _os_do_eixo(ax) -> Iterator[tuple[Any, str]]:
@@ -196,6 +209,11 @@ def _paineis_de(itens: Iterable) -> str | None:
     return next(iter(paineis)) if len(paineis) == 1 else None
 
 
+def _objeto_de(textos: Iterable[_Texto]) -> str | None:
+    objetos = {t.objeto for t in textos}
+    return next(iter(objetos)) if len(objetos) == 1 else None
+
+
 # ------------------------------------------------------------------ as letras
 
 
@@ -207,7 +225,7 @@ def _letras(textos: list[_Texto], figura: Figura, perfil: str) -> list[Aviso]:
         return []
     pequenos: dict[str, list[_Texto]] = {}
     for t in textos:
-        if t.tamanho_pt < minimo - 0.05:
+        if t.tamanho_pt < minimo - 0.05 and not getattr(t.artista, "_sh_indice", False):
             pequenos.setdefault(t.tipo, []).append(t)
     avisos = []
     for tipo, lista in pequenos.items():
@@ -220,6 +238,7 @@ def _letras(textos: list[_Texto], figura: Figura, perfil: str) -> list[Aviso]:
                 _paineis_de(lista),
                 "figura",
                 (minimo, tipo),
+                _objeto_de(lista),
             )
         )
     return avisos
@@ -326,6 +345,41 @@ def _raster(
                             p.id,
                         )
                     )
+    for id_, d in pagina.objetos.items():
+        for forma in d.resolvido.formas:
+            if forma["tipo"] != "imagem":
+                continue
+            dpi = forma["dados"].shape[1] / (forma["largura"] / 25.4)
+            if dpi < DPI_MINIMO - 1e-6:
+                avisos.append(
+                    Aviso(
+                        "raster",
+                        f"A imagem «{d.objeto.nome or Path(d.objeto.arquivo).name}» tem {dpi:.0f} dpi no tamanho dela na "
+                        f"página: use um arquivo com mais pixels (pelo menos {DPI_MINIMO:g} dpi)",
+                        objeto=id_,
+                    )
+                )
+    return avisos
+
+
+# ------------------------------------------------------------------ a borda da página
+
+
+def _na_pagina(pagina: PaginaDesenhada, figura: Figura) -> list[Aviso]:
+    """Os textos que a borda da página corta e os objetos inteiros fora dela (uma forma que só passa da borda é o jeito
+    de encher a sangria)."""
+    avisos = []
+    for id_, d in pagina.objetos.items():
+        x0, y0, x1, y1 = d.resolvido.limites
+        fora = x1 <= 0 or y1 <= 0 or x0 >= figura.largura_mm or y0 >= figura.altura_mm
+        folga = 0.2
+        corta = min(x0, y0) < -folga or x1 > figura.largura_mm + folga or y1 > figura.altura_mm + folga
+        if not fora and not (corta and any(f["tipo"] == "texto" for f in d.resolvido.formas)):
+            continue
+        o = d.objeto
+        nome = " ".join((o.nome or o.texto or o.tipo).split())
+        nome = nome if len(nome) <= 24 else nome[:23] + "…"
+        avisos.append(Aviso("pagina", f"«{nome}» {'está fora' if fora else 'passa da borda'} da página", objeto=id_))
     return avisos
 
 
@@ -414,18 +468,20 @@ def _sobreposicoes(textos: list[_Texto], renderizador, rotulos: dict, maximo: in
     dy = np.minimum(m[:, None, 3], m[None, :, 3]) - np.maximum(m[:, None, 1], m[None, :, 1])
     i, j = np.nonzero(np.triu((dx > folga) & (dy > folga), k=1))
     avisos = []
-    for a, b in zip(i, j, strict=True):
-        ta, tb = caixas[a][0], caixas[b][0]
+    pares = [(caixas[a][0], caixas[b][0]) for a, b in zip(i, j, strict=True)]
+    pares = [(a, b) for a, b in pares if a.objeto is None or a.objeto != b.objeto]  # os pedaços de um texto se encostam
+    for ta, tb in pares:
         painel = ta.painel if ta.painel == tb.painel else (ta.painel or tb.painel)
         avisos.append(
             Aviso(
                 "sobreposicao",
                 f"{_onde(painel, rotulos).capitalize()}, «{_curto(ta)}» está por cima de «{_curto(tb)}»",
                 painel,
+                objeto=tb.objeto or ta.objeto,
             )
         )
         if len(avisos) == maximo:
-            resto = len(i) - maximo
+            resto = len(pares) - maximo
             if resto:
                 avisos.append(Aviso("sobreposicao", f"E mais {resto} textos por cima de outros"))
             break
@@ -474,6 +530,12 @@ def _unidades(pagina: PaginaDesenhada, figura: Figura, rotulos: dict) -> list[Av
 # ------------------------------------------------------------------ o conserto
 
 
+def _com_a_letra(o: Objeto, minimo: float) -> Objeto:
+    """O objeto com as letras de pelo menos ``minimo`` pt (o sobrescrito e o subscrito, menores, contam pela linha)."""
+    trechos = tuple(replace(t, tamanho_pt=max(t.tamanho_pt, minimo)) if t.tamanho_pt else t for t in o.trechos)
+    return o.com(tamanho_pt=max(o.tamanho_pt, minimo) if o.tamanho_pt else 0.0, trechos=trechos)
+
+
 def corrigir(figura: Figura, aviso: Aviso) -> Figura | None:
     """A figura com o ``aviso`` consertado (só os de ``conserto == "figura"``; os outros: ``None``)."""
     if aviso.conserto != "figura":
@@ -489,8 +551,8 @@ def corrigir(figura: Figura, aviso: Aviso) -> Figura | None:
             )
             for p in figura.paineis
         )
-        textos = tuple(replace(t, tamanho_pt=max(t.tamanho_pt, minimo)) if t.tamanho_pt else t for t in figura.textos)
-        return figura.com(estilo=replace(estilo, **campos), paineis=paineis, textos=textos)
+        objetos = tuple(_com_a_letra(o, minimo) for o in figura.objetos)
+        return figura.com(estilo=replace(estilo, **campos), paineis=paineis, objetos=objetos)
     if aviso.tipo == "linha":
         if aviso.dados == ("moldura",):
             return figura.com(estilo=replace(estilo, eixo_pt=max(estilo.eixo_pt, LINHA_MINIMA_PT)))

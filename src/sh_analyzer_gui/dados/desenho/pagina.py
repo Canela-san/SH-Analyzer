@@ -17,6 +17,8 @@ if TYPE_CHECKING:
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure as FiguraDoMatplotlib
 
+    from .objetos import ObjetoDesenhado
+
 
 TRAVA_DO_MATPLOTLIB = threading.RLock()
 """Um desenho com o Matplotlib por vez, no processo inteiro: o ``rcParams`` é global, e o ``rc_context`` de uma
@@ -79,6 +81,8 @@ class PaginaDesenhada:
     grupos: dict[str, list] = field(default_factory=dict)  # os eixos do Matplotlib de cada painel
     celulas: dict[str, tuple[int, int, int, int]] = field(default_factory=dict)  # (linha, coluna, linhas, colunas)
     grade: tuple[int, int] = (1, 1)
+    objetos: dict[str, ObjetoDesenhado] = field(default_factory=dict)  # os objetos livres, pelo id
+    fundo: list = field(default_factory=list)  # os artistas da cor e da imagem da página
     aviso_do_latex: str = ""  # o LaTeX de verdade pedido e não usado: por quê (a figura saiu pelo mathtext)
 
     def elementos(self) -> list:

@@ -29,7 +29,7 @@ from __future__ import annotations
 import io
 import json
 import zipfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -38,6 +38,7 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 from supraharmonicos.api import ErroSHAN
 
+from .desenho.objetos import ZORDER_DO_FUNDO, formas_do_fundo
 from .desenho_da_figura import PASTA_DAS_FONTES, DadosDaFigura, PaginaDesenhada, no_estilo, registrar_as_fontes
 from .exportar_figura import (
     OpcoesDeExportacao,
@@ -59,9 +60,12 @@ if TYPE_CHECKING:
 
 
 FORMATO = "sh-analyzer-figura"
-VERSAO = 2
+VERSAO = 3
+"""A 3 trouxe os objetos livres e o fundo da página (``/objetos``) e a altura de cada eixo na pilha (``zorder``)."""
 DPI_DA_REFERENCIA = 600.0
 SCRIPT = Path(__file__).resolve().parents[1] / "recursos" / "refazer_figura.py"
+FORMAS = SCRIPT.with_name("formas_da_figura.py")
+"""O desenho dos objetos livres, que o script usa: vai no pacote das figuras que os têm."""
 ESTILO_DA_LINHA = (
     "color",
     "linestyle",
@@ -113,13 +117,14 @@ def descrever(pagina: PaginaDesenhada) -> list[tuple[dict, list, list]]:
     estilo."""
     mpl = pagina.mpl
     for nome in ("texts", "lines", "patches", "images", "legends", "artists", "subfigs"):
-        if getattr(mpl, nome, None):
+        if any(not (hasattr(a, "_sh_objeto") or hasattr(a, "_sh_fundo")) for a in getattr(mpl, nome, None) or ()):
             raise PacoteInvalido(f"o pacote ainda não descreve {nome} na página")
     renderizador = cast("FigureCanvasAgg", mpl.canvas).get_renderer()
     saida = []
     for ax in mpl.axes:
         descricao, linhas = _descrever_o_eixo(ax, mpl.axes, renderizador)
         descricao["posicao"] = [float(v) for v in ax.get_position().bounds]
+        descricao["zorder"] = float(ax.get_zorder())
         insets = []
         for dentro in ax.child_axes:
             d, curvas = _descrever_o_eixo(dentro, mpl.axes, renderizador)
@@ -133,6 +138,15 @@ def descrever(pagina: PaginaDesenhada) -> list[tuple[dict, list, list]]:
             d["ligacoes"] = _ligacoes(ax, dentro)
             insets.append((d, curvas))
         saida.append((descricao, linhas, insets))
+    return saida
+
+
+def formas_da_pagina(pagina: PaginaDesenhada, figura: Figura) -> list[tuple[str, float, list[dict]]]:
+    """O fundo e cada objeto livre: o nome, a altura na pilha e as formas de que são feitos."""
+    saida = [("fundo", ZORDER_DO_FUNDO, formas)] if (formas := formas_do_fundo(figura)) else []
+    for d in pagina.objetos.values():
+        if d.artistas:
+            saida.append((d.objeto.nome or d.objeto.tipo, float(d.artistas[0].get_zorder()), d.resolvido.formas))
     return saida
 
 
@@ -371,7 +385,15 @@ def _legenda(ax, eixos, renderizador) -> dict | None:
 
 
 def dados_h5(
-    descricao, rc: Mapping, *, largura_pol: float, altura_pol: float, dpi: float, figura: Figura, aplicativo: str
+    descricao,
+    rc: Mapping,
+    *,
+    largura_pol: float,
+    altura_pol: float,
+    dpi: float,
+    figura: Figura,
+    aplicativo: str,
+    formas: Sequence[tuple[str, float, list[dict]]] = (),
 ) -> bytes:
     """O ``dados.h5`` da descrição."""
     import h5py
@@ -398,7 +420,28 @@ def dados_h5(
                 grupo_dos_insets = g.create_group("insets")
                 for k, (inset, linhas_do_inset) in enumerate(insets):
                     _grupo_do_eixo(grupo_dos_insets, f"{k:02d}", inset, linhas_do_inset)
+        if formas:
+            a["pagina_mm"] = [figura.largura_mm, figura.altura_mm]
+            objetos = f5.create_group("objetos")
+            for i, (nome, zorder, do_objeto) in enumerate(formas):
+                _grupo_do_objeto(objetos, f"{i:03d}", nome, zorder, do_objeto)
     return saida.getvalue()
+
+
+def _grupo_do_objeto(pai, chave: str, nome: str, zorder: float, formas: list[dict]) -> None:
+    """As formas em JSON (num ``dataset``: um atributo do HDF5 não passa de 64 KiB), e cada imagem na matriz dela. O
+    arquivo de onde a imagem veio fica de fora."""
+    g = pai.create_group(chave)
+    g.attrs["nome"], g.attrs["zorder"] = nome, zorder
+    simples = []
+    for forma in formas:
+        forma = {k: v for k, v in forma.items() if k not in ("arquivo", "corte")}
+        if forma["tipo"] == "imagem":
+            matriz = f"imagem_{len(simples):02d}"
+            g.create_dataset(matriz, data=np.asarray(forma["dados"]), compression="gzip")
+            forma["dados"] = matriz
+        simples.append(forma)
+    g.create_dataset("formas", data=json.dumps(simples, ensure_ascii=False))
 
 
 def _grupo_do_eixo(pai, nome: str, eixo: dict, linhas):
@@ -415,14 +458,15 @@ def _grupo_do_eixo(pai, nome: str, eixo: dict, linhas):
     return g
 
 
-def fontes_da_figura(rc: Mapping) -> list[Path]:
-    """As fontes do aplicativo que o estilo usa (a família de ``font.family``) e as licenças delas; nenhuma para as
-    que vêm com o Matplotlib."""
+def fontes_da_figura(rc: Mapping, dos_objetos: Iterable[str] = ()) -> list[Path]:
+    """As fontes do aplicativo que o estilo usa (a família de ``font.family``) e as dos objetos livres, e as licenças
+    delas; nenhuma para as que vêm com o Matplotlib."""
     from matplotlib import font_manager
 
     registrar_as_fontes()  # a lista do Matplotlib com as do aplicativo (já, se houve um desenho)
     familias = rc.get("font.family")
     familias = {familias} if isinstance(familias, str) else set(familias or ())
+    familias |= set(dos_objetos)
     pasta = PASTA_DAS_FONTES.resolve()
     arquivos = sorted(
         {
@@ -484,13 +528,24 @@ def empacotar(
     rc = parametros_da_gravacao(pagina, figura, referencia)
     with no_estilo(rc):  # as marcas dependem do estilo (o tamanho dos números): leia-as com ele
         descricao = descrever(pagina)
+    formas = formas_da_pagina(pagina, figura)
     arquivos["dados.h5"] = dados_h5(
-        descricao, rc, largura_pol=largura, altura_pol=altura, dpi=dpi, figura=figura, aplicativo=aplicativo
+        descricao,
+        rc,
+        largura_pol=largura,
+        altura_pol=altura,
+        dpi=dpi,
+        figura=figura,
+        aplicativo=aplicativo,
+        formas=formas,
     )
     if progresso is not None:
         progresso(0.95)
     arquivos["refazer_figura.py"] = SCRIPT.read_bytes()
-    for fonte in fontes_da_figura(rc):
+    if formas:
+        arquivos[FORMAS.name] = FORMAS.read_bytes()
+    letras = {f["familia"] for _nome, _z, do_objeto in formas for f in do_objeto if f["tipo"] == "texto"}
+    for fonte in fontes_da_figura(rc, letras):
         arquivos[f"fontes/{fonte.name}"] = fonte.read_bytes()
     arquivos["proveniencia.json"] = (json.dumps(proveniencia, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     arquivos["analise.ipynb"] = notebook(proveniencia, figura.nome).encode("utf-8")
@@ -534,7 +589,7 @@ Feito pelo {versao} em {momento:%d/%m/%Y %H:%M} ({figura.modelo}, {figura.largur
 | `figura.png` | a mesma figura em PNG, a {dpi:g} dpi: a referência dos pixels |
 | `dados.h5` | a figura descrita: a posição de cada eixo, os limites, as marcas, os textos e cada curva (os pontos desenhados, na resolução da figura) |
 | `refazer_figura.py` | refaz a figura a partir do `dados.h5`, só com NumPy, h5py e Matplotlib |
-| `analise.ipynb` | o notebook para continuar no Jupyter: a figura, os pontos dela e, com a `supraharmonicos.api` e as capturas, os sinais de cada traço com a mesma receita |
+{"| `formas_da_figura.py` | o desenho dos objetos livres da página, que o `refazer_figura.py` usa |" + chr(10) if FORMAS.name in arquivos else ""}| `analise.ipynb` | o notebook para continuar no Jupyter: a figura, os pontos dela e, com a `supraharmonicos.api` e as capturas, os sinais de cada traço com a mesma receita |
 | `proveniencia.json` | de onde a figura veio: as capturas (o caminho, o tamanho, o CRC das amostras, o cabeçalho), as vistas e a receita de cada traço |
 {"| `fontes/` | as fontes da figura que não vêm com o Matplotlib (" + ", ".join(fontes) + "), com as licenças |" if fontes else ""}
 

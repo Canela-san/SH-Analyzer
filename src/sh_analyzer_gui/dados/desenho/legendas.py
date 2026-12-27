@@ -8,7 +8,6 @@ import numpy as np
 
 from ..figura import Figura, Painel
 from .base import CAIXA_DA_LEGENDA, CANTOS_DA_LEGENDA, GRADE_DA_LEGENDA, LUGARES_DA_LEGENDA
-from .estilo import _seguro
 
 if TYPE_CHECKING:
     pass
@@ -113,44 +112,6 @@ def _legenda_unica(mpl, figura: Figura, grupos: list[list]) -> None:
     legenda.set_in_layout(False)
     legenda._sh_unica = True
     legenda._sh_tracos = [getattr(a, "_sh_traco", "") for a in alcas]
-
-
-def _textos_livres(ax, figura: Figura) -> None:
-    """Os textos livres da figura, na fração da página (fora do leiaute), com a seta opcional; no primeiro eixo, como
-    anotações (o pacote reproduzível as descreve)."""
-    for t in figura.textos:
-        if not t.texto.strip() and t.seta is None:
-            continue
-        cor = t.cor or "#000000"
-        estilo = {
-            "fontsize": t.tamanho_pt or figura.estilo.texto_pt,
-            "fontweight": "bold" if t.negrito else "normal",
-            "color": cor,
-            "ha": "center",
-            "va": "center",
-            "annotation_clip": False,
-        }
-        if t.seta is not None:
-            a = ax.annotate(
-                _seguro(t.texto),
-                xy=t.seta,
-                xycoords="figure fraction",
-                xytext=(t.x, t.y),
-                textcoords="figure fraction",
-                arrowprops={
-                    "arrowstyle": "-|>",
-                    "color": cor,
-                    "linewidth": figura.estilo.eixo_pt * 1.4,
-                    "shrinkA": 3.0,
-                    "shrinkB": 2.0,
-                    "mutation_scale": 0.9 * figura.estilo.texto_pt,
-                },
-                **estilo,
-            )
-        else:
-            a = ax.annotate(_seguro(t.texto), xy=(t.x, t.y), xycoords="figure fraction", **estilo)
-        a.set_in_layout(False)
-        a._sh_texto_livre = t.id
 
 
 def _assentar_as_legendas_livres(mpl) -> None:

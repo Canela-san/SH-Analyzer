@@ -20,6 +20,9 @@ como imagem embutida no dpi escolhido, e os eixos e o texto continuam vetoriais.
 **A proveniência** (``proveniencia.py``) vai no ``Subject`` do PDF, na ``Description`` do SVG e do PNG, na
 ``ImageDescription`` do TIFF e num comentário no começo do EPS e do PGF.
 
+**A sangria** (``OpcoesDeExportacao.sangria``): a página sai com o fundo passando dela pela medida da figura, para a
+gráfica cortar. O EPS não tem transparência: as cores dos objetos saem misturadas à da página.
+
 **O tamanho:** uma imagem (PNG, TIFF, ou as curvas rasterizadas) passa no máximo de :data:`LIMITE_DE_PIXELS` (um
 pôster A0 a 1 200 dpi teria 2,2 G pixels): :func:`dpi_maximo` diz até onde vai, e :func:`conferir` recusa com a
 razão.
@@ -32,6 +35,7 @@ import json
 import math
 import shutil
 from collections.abc import Callable, Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
@@ -42,6 +46,7 @@ from PIL.PngImagePlugin import PngInfo
 from supraharmonicos.api import Cancelado, ErroSHAN
 
 from . import pgfplots
+from .desenho.objetos import sem_transparencia
 from .desenho_da_figura import DadosDaFigura, PaginaDesenhada, desenhar, no_estilo, pontos
 from .figura import Figura
 from .projeto import VistaSalva
@@ -101,6 +106,7 @@ class OpcoesDeExportacao:
     texto_editavel: bool = True  # SVG: o texto como texto (ou como curvas)
     rasterizar_curvas: bool = False  # os vetoriais: as curvas como imagem embutida
     todos_os_pontos: bool = False
+    sangria: bool = False  # a página com a sangria dela em volta (a gráfica corta)
 
     def __post_init__(self):
         if self.formato not in FORMATOS:
@@ -132,7 +138,8 @@ def sistema_do_latex() -> str | None:
 
 def dpi_maximo(figura: Figura) -> float:
     """O maior dpi em que a página inteira cabe em :data:`LIMITE_DE_PIXELS`."""
-    area = (figura.largura_mm / 25.4) * (figura.altura_mm / 25.4)
+    sangria = 2 * figura.sangria_mm
+    area = ((figura.largura_mm + sangria) / 25.4) * ((figura.altura_mm + sangria) / 25.4)
     return float(min(DPI_MAXIMO, math.floor(math.sqrt(LIMITE_DE_PIXELS / area))))
 
 
@@ -250,9 +257,9 @@ def gravar(
                 _pgf_no_arquivo(pagina, Path(destino), dpi, proveniencia)
             else:
                 conteudo = (
-                    _vetorial(pagina, figura, formato.id, dpi, criador, proveniencia)
+                    _vetorial(pagina, figura, opcoes, criador, proveniencia)
                     if formato.vetorial
-                    else _imagem(pagina, figura, formato.id, dpi, criador, proveniencia)
+                    else _imagem(pagina, figura, opcoes, criador, proveniencia)
                 )
                 _gravar(destino, conteudo)
     except OSError as erro:
@@ -276,9 +283,20 @@ def em_bytes(
 # ------------------------------------------------------------------ os formatos
 
 
+def _com_a_sangria(figura: Figura, opcoes: OpcoesDeExportacao):
+    """A caixa que se grava (polegadas) quando a página sai com a sangria dela em volta; ``None``: a página."""
+    if not opcoes.sangria or not figura.sangria_mm:
+        return None
+    from matplotlib.transforms import Bbox
+
+    s, largura, altura = (v / 25.4 for v in (figura.sangria_mm, figura.largura_mm, figura.altura_mm))
+    return Bbox.from_extents(-s, -s, largura + s, altura + s)
+
+
 def _vetorial(
-    pagina: PaginaDesenhada, figura: Figura, formato: str, dpi: float, criador: str, proveniencia: Mapping | None
+    pagina: PaginaDesenhada, figura: Figura, opcoes: OpcoesDeExportacao, criador: str, proveniencia: Mapping | None
 ) -> bytes:
+    formato, dpi, caixa = opcoes.formato, opcoes.dpi_efetivo, _com_a_sangria(figura, opcoes)
     texto = em_texto(proveniencia) if proveniencia else ""
     metadados = {
         "pdf": {"Title": figura.nome, "Creator": criador, "Subject": texto, "Keywords": "SH-Analyzer"},
@@ -287,13 +305,15 @@ def _vetorial(
         "pgf": None,
     }[formato]
     saida = io.BytesIO()
-    pagina.mpl.savefig(
-        saida,
-        format=formato,
-        dpi=dpi,
-        facecolor="white",
-        metadata={k: v for k, v in metadados.items() if v} if metadados else None,
-    )
+    with sem_transparencia(pagina, figura) if formato == "eps" else nullcontext():
+        pagina.mpl.savefig(
+            saida,
+            format=formato,
+            dpi=dpi,
+            facecolor="white",
+            bbox_inches=caixa,
+            metadata={k: v for k, v in metadados.items() if v} if metadados else None,
+        )
     conteudo = saida.getvalue()
     if formato == "eps" and proveniencia:
         conteudo = _comentario_no_eps(conteudo, proveniencia)
@@ -331,9 +351,15 @@ def _comentario_no_eps(conteudo: bytes, proveniencia: Mapping) -> bytes:
 
 
 def _imagem(
-    pagina: PaginaDesenhada, figura: Figura, formato: str, dpi: float, criador: str, proveniencia: Mapping | None
+    pagina: PaginaDesenhada, figura: Figura, opcoes: OpcoesDeExportacao, criador: str, proveniencia: Mapping | None
 ) -> bytes:
-    rgba = pagina.pixels()
+    formato, dpi, caixa = opcoes.formato, opcoes.dpi_efetivo, _com_a_sangria(figura, opcoes)
+    if caixa is None:
+        rgba = pagina.pixels()
+    else:
+        bruto = io.BytesIO()
+        pagina.mpl.savefig(bruto, format="png", dpi=dpi, facecolor="white", bbox_inches=caixa)
+        rgba = np.asarray(Image.open(bruto).convert("RGB"))
     imagem = Image.fromarray(np.ascontiguousarray(rgba[..., :3]), "RGB")
     saida = io.BytesIO()
     if formato == "png":

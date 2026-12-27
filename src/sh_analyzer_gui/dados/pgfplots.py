@@ -8,7 +8,7 @@ pôs, os nomes, o rótulo e o título; as curvas são as reduzidas do desenho (n
 tamanho do documento (com a vírgula, no idioma da figura).
 
 **Entram também:** as regiões e as barras (retângulos), as áreas preenchidas, os textos e as setas das anotações, os
-textos livres da página e a legenda (a de um painel, no lugar dela; a única da figura, como uma tabela).
+objetos livres da página (as formas, os textos com o tamanho deles e as imagens, num PNG ao lado) e a legenda (a de um painel, no lugar dela; a única da figura, como uma tabela).
 **Ficam de fora** (com um comentário no arquivo): o painel de imagem e as linhas de ligação do inset.
 
 **No documento:** ``\usepackage{pgfplots}`` e ``\pgfplotsset{compat=1.18}`` no preâmbulo e ``\input{figura.tex}``.
@@ -20,12 +20,18 @@ Copiado (sem um arquivo), o ``.tex`` leva os dados dentro dele.
 from __future__ import annotations
 
 import io
+import math
 from collections.abc import Iterator, Mapping
+from functools import partial
+from itertools import groupby
 from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO
 
 import numpy as np
 
+from .desenho.contornos import CURVA, FECHAR, MOVER
+from .desenho.objetos import ZORDER_DO_FUNDO, formas_do_fundo
+from .desenho.texto_da_pagina import MM_POR_PT
 from .desenho_da_figura import PaginaDesenhada, no_estilo
 from .figura import Figura
 from .proveniencia import em_texto
@@ -87,12 +93,12 @@ def gravar(
     if isinstance(destino, (str, Path)):
         destino = Path(destino)
         pasta = pasta_dos_dados(destino)
-        tabelas: dict[str, str] = {}
+        tabelas: dict[str, str | bytes] = {}
         texto = codigo(pagina, figura, tabelas=tabelas, pasta=pasta.name, criador=criador, proveniencia=proveniencia)
         pasta.mkdir(parents=True, exist_ok=True)
         gravados = []
         for nome, conteudo in tabelas.items():
-            (pasta / nome).write_text(conteudo, encoding="utf-8")
+            (pasta / nome).write_bytes(conteudo if isinstance(conteudo, bytes) else conteudo.encode("utf-8"))
             gravados.append(pasta / nome)
         parcial = destino.with_name(destino.name + ".parcial")
         parcial.write_text(texto, encoding="utf-8")
@@ -106,7 +112,7 @@ def codigo(
     pagina: PaginaDesenhada,
     figura: Figura,
     *,
-    tabelas: dict[str, str] | None,
+    tabelas: dict[str, str | bytes] | None,
     pasta: str = "",
     criador: str = "SH-Analyzer",
     proveniencia: Mapping | None = None,
@@ -143,6 +149,17 @@ def _num(v: float) -> str:
     return "nan" if not np.isfinite(v) else f"{v:.9g}"
 
 
+def _em_png(dados) -> bytes:
+    from PIL import Image
+
+    m = np.asarray(dados)
+    if m.dtype != np.uint8:
+        m = np.round(np.clip(m, 0.0, 1.0) * 255).astype(np.uint8)
+    saida = io.BytesIO()
+    Image.fromarray(np.ascontiguousarray(m)).save(saida, format="PNG")
+    return saida.getvalue()
+
+
 def _mm(v: float) -> str:
     return f"{v:.2f}mm"
 
@@ -152,6 +169,12 @@ def _cor(cor) -> str:
 
     r, g, b, _a = to_rgba(cor)
     return f"{{rgb,1:red,{r:.4f};green,{g:.4f};blue,{b:.4f}}}"
+
+
+def _cor_do_xcolor(cor) -> str:
+    from matplotlib.colors import to_rgb
+
+    return "[rgb]{" + ",".join(f"{v:.4f}" for v in to_rgb(cor)) + "}"
 
 
 def _ancora(ha: str, va: str) -> str:
@@ -194,16 +217,117 @@ class _Escritor:
             e(r"\pgfplotsset{/pgf/number format/.cd, use comma, 1000 sep={}}")
         e(f"\\useasboundingbox (0,0) rectangle ({_mm(self.largura)},{_mm(self.altura)});")
         rotulo_do_painel = {id(ax): pid for pid, eixos in self.pagina.grupos.items() for ax in eixos}
-        for k, ax in enumerate(self.mpl.axes, start=1):
-            self._eixo(ax, rotulo_do_painel.get(id(ax), f"eixo{k}"))
-            for j, dentro in enumerate(ax.child_axes, start=1):
-                self._eixo(dentro, f"{rotulo_do_painel.get(id(ax), f'eixo{k}')}-inset{j}")
-        for texto in self.mpl.texts:
-            self._texto_da_pagina(texto)
+        # Da camada de baixo para a de cima: os eixos dos painéis e os objetos livres, juntos.
+        camadas = [(ax.get_zorder(), partial(self._painel, ax, rotulo_do_painel.get(id(ax), f"eixo{k}")))
+                   for k, ax in enumerate(self.mpl.axes, start=1)]  # fmt: skip
+        camadas.append((ZORDER_DO_FUNDO, partial(self._formas, "o fundo da página", formas_do_fundo(self.figura))))
+        for id_, d in self.pagina.objetos.items():
+            if d.artistas:
+                camadas.append((d.artistas[0].get_zorder(), partial(self._formas, f"objeto {id_}", d.resolvido.formas)))
+        for _zorder, por in sorted(camadas, key=lambda c: c[0]):
+            por()
         for legenda in [*self.mpl.legends, *self.legendas_da_pagina]:
             self._legenda_da_pagina(legenda)
         e(r"\end{tikzpicture}")
         return "\n".join(self.linhas) + "\n"
+
+    def _painel(self, ax, nome: str) -> None:
+        self._eixo(ax, nome)
+        for j, dentro in enumerate(ax.child_axes, start=1):
+            self._eixo(dentro, f"{nome}-inset{j}")
+
+    # ------------------------------------------------------------------ os objetos livres
+
+    def _formas(self, nome: str, formas: list[dict]) -> None:
+        if formas:
+            self.linhas.append(f"% {nome}")
+        for (tipo, _linha), grupo in groupby(formas, key=lambda f: (f["tipo"], f.get("linha"))):
+            if tipo == "texto":
+                self._linha_de_texto(list(grupo))
+                continue
+            for forma in grupo:
+                (self._caminho if tipo == "caminho" else self._imagem)(forma)
+
+    def _ponto(self, x: float, y: float) -> str:
+        return f"({_mm(x)},{_mm(self.altura - y)})"
+
+    def _caminho(self, forma: dict) -> None:
+        partes, pontos, k = [], [self._ponto(*p) for p in forma["pontos"]], 0
+        while k < len(pontos):
+            codigo = forma["codigos"][k]
+            if codigo == CURVA:
+                partes.append(f".. controls {pontos[k]} and {pontos[k + 1]} .. {pontos[k + 2]}")
+                k += 2
+            else:
+                partes.append("-- cycle" if codigo == FECHAR else ("" if codigo == MOVER else "-- ") + pontos[k])
+            k += 1
+        caminho = " ".join(partes) + ";"
+        opacidade = f", opacity={forma['opacidade']:.3g}" if forma.get("opacidade", 1.0) < 1 else ""
+        fundo = forma.get("fundo")
+        if fundo and forma.get("fundo2"):
+            de, para, angulo = _cor(fundo), _cor(forma["fundo2"]), 90 + forma.get("angulo", 0.0)
+            self.linhas.append(
+                f"\\shade[top color={de}, bottom color={para}, shading angle={angulo:.4g}{opacidade}] {caminho}"
+            )
+            fundo = None
+        estilo = [f"fill={_cor(fundo)}"] if fundo else []
+        if forma.get("cor") and forma.get("espessura"):
+            estilo += [f"draw={_cor(forma['cor'])}", f"line width={forma['espessura']:.3g}pt"]
+            if traco := forma.get("tracejado"):
+                pares = zip(traco[::2], traco[1::2], strict=True)
+                estilo.append("dash pattern=" + " ".join(f"on {a:.3g}pt off {b:.3g}pt" for a, b in pares))
+            else:
+                estilo.append("line cap=round")
+            if forma.get("canto") == "round":
+                estilo.append("line join=round")
+        if estilo:
+            self.linhas.append(f"\\path[{', '.join(estilo)}{opacidade}] {caminho}")
+
+    def _linha_de_texto(self, pedacos: list[dict]) -> None:
+        """Uma linha do texto num nó só: as letras do documento têm outra largura, e pedaço a pedaço elas se encostariam."""
+        primeiro, ultimo = pedacos[0], pedacos[-1]
+        giro = math.radians(primeiro.get("giro", 0.0))
+        antes = primeiro["ancora"] * (
+            math.hypot(ultimo["x"] - primeiro["x"], ultimo["y"] - primeiro["y"]) + ultimo["largura"]
+        )
+        base = primeiro["y"] + primeiro.get("sobe", 0.0) * MM_POR_PT
+        ancora = {0.0: "base west", 0.5: "base", 1.0: "base east"}[primeiro["ancora"]]
+        estilo = [f"anchor={ancora}", "inner sep=0pt"]
+        if giro:
+            estilo.append(f"rotate={primeiro['giro']:.4g}")
+        if primeiro.get("opacidade", 1.0) < 1:
+            estilo.append(f"opacity={primeiro['opacidade']:.3g}")
+        onde = self._ponto(primeiro["x"] + antes * math.cos(giro), base - antes * math.sin(giro))
+        self.linhas.append(f"\\node[{', '.join(estilo)}] at {onde} {{{''.join(map(self._pedaco, pedacos))}}};")
+
+    def _pedaco(self, forma: dict) -> str:
+        texto = self.t(forma["texto"])
+        corpo = texto.strip(" ")
+        texto = "\\ " * (len(texto) - len(texto.lstrip(" "))) + corpo + "\\ " * (len(texto) - len(texto.rstrip(" ")))
+        letra = f"\\fontsize{{{forma['tamanho']:.4g}}}{{{1.2 * forma['tamanho']:.4g}}}\\selectfont"
+        if not self.ja_latex:  # com o LaTeX de verdade, o texto já traz os comandos
+            letra += r"\bfseries" if forma.get("negrito") else ""
+            letra += r"\itshape" if forma.get("italico") else ""
+        escrito = f"{{{letra}\\color{_cor_do_xcolor(forma['cor'])}{{}}{texto}}}"
+        return f"\\raisebox{{{forma['sobe']:.3g}pt}}{{{escrito}}}" if forma.get("sobe") else escrito
+
+    def _imagem(self, forma: dict) -> None:
+        """A imagem já cortada, num PNG na pasta dos dados (o PGF carrega o ``graphicx``); sem a pasta, fica de fora."""
+        if self.tabelas is None:
+            self.linhas.append("% (a imagem fica de fora do código copiado: exporte num arquivo)")
+            return
+        nome = f"imagem-{sum(n.endswith('.png') for n in self.tabelas) + 1}.png"
+        self.tabelas[nome] = _em_png(forma["dados"])
+        meio = self._ponto(forma["x"] + forma["largura"] / 2, forma["y"] + forma["altura"] / 2)
+        estilo = ["inner sep=0pt"]
+        if forma.get("giro"):
+            estilo.append(f"rotate={forma['giro']:.4g}")
+        if forma.get("opacidade", 1.0) < 1:
+            estilo.append(f"opacity={forma['opacidade']:.3g}")
+        self.linhas.append(
+            f"\\node[{', '.join(estilo)}] at {meio} {{\\includegraphics[width={_mm(forma['largura'])}, "
+            f"height={_mm(forma['altura'])}]{{{MACRO_DA_PASTA}/{nome}}}}};"
+        )
 
     def _posicao(self, ax) -> tuple[float, float, float, float]:
         p = ax.get_position()
@@ -517,16 +641,6 @@ class _Escritor:
         return None
 
     # ------------------------------------------------------------------ o que é da página
-
-    def _texto_da_pagina(self, texto) -> None:
-        if not texto.get_visible() or not texto.get_text().strip():
-            return
-        x, y = texto.get_position()
-        self.linhas.append(
-            f"\\node[anchor={_ancora(texto.get_horizontalalignment(), texto.get_verticalalignment())}, "
-            f"text={_cor(texto.get_color())}, inner sep=1pt] at ({_mm(x * self.largura)},"
-            f"{_mm(y * self.altura)}) {{{self.t(texto.get_text())}}};"
-        )
 
     def _legenda_da_pagina(self, legenda) -> None:
         """A legenda única da figura: uma tabela de amostras e nomes, no lugar dela."""

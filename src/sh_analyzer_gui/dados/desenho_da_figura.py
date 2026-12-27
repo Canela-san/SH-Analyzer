@@ -68,12 +68,12 @@ from .desenho.legendas import (  # noqa: F401 (reexportados)
     _deslocar_os_textos,
     _estilizar_os_textos,
     _legenda_unica,
-    _textos_livres,
     deslocar_o_texto,
     textos_deslocaveis,
     titulo_do_eixo,
 )
 from .desenho.montagem import Montagem
+from .desenho.objetos import contexto_da_figura, ordenar_as_camadas, por_o_fundo, por_os_objetos
 from .desenho.pagina import (  # noqa: F401 (reexportados)
     TRAVA_DO_MATPLOTLIB,
     EixosDoPainel,
@@ -228,7 +228,7 @@ def _desenhar(
 
     rc = parametros_do_estilo(figura.estilo, latex=latex)
     textos = TEXTOS[figura.idioma]
-    planos = [_plano(p, vistas, dados) for p in figura.em_ordem()]
+    planos = [_plano(p, vistas, dados) for p in figura.em_ordem() if not p.oculto]
     _compartilhar(planos, figura)
     with no_estilo(rc):
         dpi_do_leiaute = min(dpi, DPI_DO_LEIAUTE)
@@ -245,8 +245,6 @@ def _desenhar(
         primeiros = eixos_do_painel[planos[0].painel.id] if planos else []
         if figura.legenda_unica and primeiros:
             _legenda_unica(mpl, figura, [eixos_do_painel[pl.painel.id] for pl in planos])
-        if primeiros:
-            _textos_livres(primeiros[0], figura)
         _assentar_as_legendas_livres(mpl)
         if latex:
             for texto in (t for t in mpl.findobj(Text) if isinstance(t, Text)):
@@ -263,6 +261,9 @@ def _desenhar(
         # não se mexe por eles.
         for plano in planos:
             _deslocar_os_textos(mpl, eixos_do_painel[plano.painel.id], plano.painel)
+        fundo = por_o_fundo(mpl, figura)
+        objetos = por_os_objetos(mpl, figura, contexto_da_figura(figura, eixos_do_painel, latex))
+        ordenar_as_camadas(figura, eixos_do_painel, objetos)
         caixas = _as_caixas(canvas, eixos_do_painel, dpi / dpi_do_leiaute)
         mpl.set_dpi(dpi)
         leitura = _Leitura(curvas, exato=exato, todos=todos_os_pontos, progresso=progresso, cancelado=cancelado)
@@ -278,8 +279,10 @@ def _desenhar(
         [c.linha for c in curvas],
         {p.painel.id: e for p in planos if (e := _eixos_do_plano(p, figura, textos)) is not None},
         grupos=eixos_do_painel,
-        celulas={p.id: (p.linha, p.coluna, p.linhas, p.colunas) for p in figura.paineis},
+        celulas={p.id: (p.linha, p.coluna, p.linhas, p.colunas) for p in figura.paineis if not p.oculto},
         grade=(1, 1) if figura.livre else (figura.linhas, figura.colunas),
+        objetos=objetos,
+        fundo=fundo,
     )
 
 

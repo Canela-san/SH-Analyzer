@@ -43,7 +43,7 @@ def test_o_estilo_de_cada_traco_e_o_que_ele_recusa():
         (lambda: EstiloDoTraco(marcador="*"), "marcador desconhecido"),
         (lambda: Painel("a", legenda="no meio"), "legenda desconhecida"),
         (lambda: Painel("a", prefixo_y=2), "prefixo_y inválido"),
-        (lambda: Estilo(legenda_pt=100), "fora de 4 a 72"),
+        (lambda: Estilo(legenda_pt=500), "fora de 4 a 400"),
         (lambda: Estilo(grade="sim"), "verdadeiro ou falso"),  # pyright: ignore[reportArgumentType]  # o tipo errado, de propósito
         (lambda: ModeloDeEstilo("  ", Estilo()), "sem nome"),
     ]:
