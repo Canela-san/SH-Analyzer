@@ -18,7 +18,7 @@ from PySide6.QtGui import QColor, QCursor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QFrame, QLabel, QLineEdit, QVBoxLayout, QWidget
 from shiboken6 import isValid
 
-from ...componentes.arrastar_vista import vista_dos_dados
+from ...componentes.arrastar_vista import imagens_dos_dados, objeto_dos_dados, vista_dos_dados
 from ...componentes.esqueleto import VARREDURA_MS, pintar_a_forma_de_um_grafico, pintar_o_brilho
 from ...dados import arrumar
 from ...dados.arrumar import Quadro
@@ -163,6 +163,8 @@ class Folha(QWidget):
     menuPedido = Signal(object, str, QPoint)  # o elemento (ou None), o painel embaixo e o ponto na tela
     paginaAmpliada = Signal(float)  # os passos da roda com o Ctrl, fora de um eixo
     vistaSolta = Signal(str, float, float)  # a vista e onde caiu (a fração da página)
+    formaSolta = Signal(str, object)  # o id da forma pronta e onde caiu (mm)
+    imagensSoltas = Signal(list, object)  # os arquivos e onde caíram (mm)
     painelSolto = Signal(str, float, float, str)  # o painel, onde caiu (a fração da página), "levar" ou "esticar"
     lupaPedida = Signal(object, float, float, float, float)  # o eixo e os dois cantos, em pixels da imagem
     automaticoPedido = Signal(object)  # o eixo: os limites de volta ao automático
@@ -171,6 +173,7 @@ class Folha(QWidget):
     previaPedida = Signal(object)  # a figura do gesto em curso, para desenhar; None: o gesto acabou
     ferramentaMudou = Signal(object)  # Ferramenta | None
     itemClicado = Signal(str)  # o clique (sem arrastar) num item da mão
+    paginaClicada = Signal()  # o clique onde não há nada: a escolha é a página
     edicaoPedida = Signal(str, bool)  # o objeto cujo texto se edita, se ele acabou de nascer
     menuDosItensPedido = Signal(QPoint)  # o clique direito num objeto livre, já escolhido
     pintou = Signal()  # a tela mudou: o que fica por cima acompanha
@@ -877,10 +880,13 @@ class Folha(QWidget):
         return ponto.x() / max(self.width(), 1), ponto.y() / max(self.height(), 1)
 
     def dragEnterEvent(self, evento) -> None:
-        if vista_dos_dados(evento.mimeData()) is not None:
+        dados = evento.mimeData()
+        if vista_dos_dados(dados) is not None:
             evento.acceptProposedAction()
             self._vista_em = evento.position()
             self.update()
+        elif objeto_dos_dados(dados) is not None or imagens_dos_dados(dados):
+            evento.acceptProposedAction()
         else:
             super().dragEnterEvent(evento)
 
@@ -889,6 +895,8 @@ class Folha(QWidget):
             evento.acceptProposedAction()
             self._vista_em = evento.position()
             self.update()
+        elif objeto_dos_dados(evento.mimeData()) is not None or imagens_dos_dados(evento.mimeData()):
+            evento.acceptProposedAction()
         else:
             super().dragMoveEvent(evento)
 
@@ -901,10 +909,19 @@ class Folha(QWidget):
         vista = vista_dos_dados(evento.mimeData())
         self._vista_em = None
         self.update()
-        if vista is None:
+        forma, imagens = objeto_dos_dados(evento.mimeData()), imagens_dos_dados(evento.mimeData())
+        if vista is None and forma is None and not imagens:
             super().dropEvent(evento)
             return
         evento.acceptProposedAction()
+        self.setFocus(Qt.FocusReason.OtherFocusReason)
+        if vista is None:
+            onde = self.mao.mm(evento.position())
+            if forma is not None:
+                self.formaSolta.emit(forma, onde)
+            else:
+                self.imagensSoltas.emit(imagens, onde)
+            return
         self.vistaSolta.emit(vista, *self._fracao(evento.position()))
 
     # ------------------------------------------------------------------ escolher, o teclado e editar

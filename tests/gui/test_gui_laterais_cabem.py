@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QCheckBox  # noqa: E402
 from sh_analyzer_gui import idioma  # noqa: E402
 from sh_analyzer_gui.areas.figuras.propriedades import ABAS  # noqa: E402
 from sh_analyzer_gui.componentes.basicos import RolagemVertical  # noqa: E402
+from sh_analyzer_gui.dados.objetos_da_pagina import novo  # noqa: E402
 from test_gui_jornada_estilo import _figura_com_dois_tracos, janela  # noqa: E402,F401
 
 
@@ -36,9 +37,15 @@ def test_as_propriedades_das_figuras_cabem_na_lateral(lingua, janela, qtbot, tmp
     props = area.propriedades
     # O que mais alarga cada parte à vista: o inset ligado.
     props.secao_do_inset.findChild(QCheckBox, "inset_ligado").setChecked(True)
-    for chave in ABAS:
+    texto = novo("balao", "t", 5.0, 5.0)
+    imagem = novo(
+        "imagem", "i", 5.0, 5.0, arquivo=str(tmp_path / "um nome de arquivo bem comprido, com várias palavras.png")
+    )
+    area._mudar(area.figura.com(objetos=(texto, imagem), livre=True), "Livre", False)
+    for chave, escolha in [*((c, ()) for c in ABAS), ("objeto", ("t",)), ("objeto", ("i",)), ("objeto", ("t", "i"))]:
+        area.pagina.folha.mao.escolher(escolha)
         rolagem = props.aba(chave)
-        props.setCurrentWidget(rolagem)
+        props.abrir_aba(chave)
         qtbot.wait(30)
         assert isinstance(rolagem, RolagemVertical)
         precisa, tem, de_lado = _medir(rolagem)

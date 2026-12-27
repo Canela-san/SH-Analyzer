@@ -344,6 +344,9 @@ class PaginaDaFigura(QWidget):
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(0)
+        self.lugar_das_ferramentas = QHBoxLayout()  # a barra de cima, que a área põe
+        self.lugar_das_ferramentas.setContentsMargins(12, 8, 12, 0)
+        coluna.addLayout(self.lugar_das_ferramentas)
         coluna.addWidget(self.rolagem, 1)
         coluna.addWidget(self.vazio, 1)
         rodape = QHBoxLayout()
@@ -363,6 +366,9 @@ class PaginaDaFigura(QWidget):
             self.folha.limpar()
             self.folha.parar_de_esperar()
         pai(self.zoom).setVisible(not vazio)
+        for k in range(self.lugar_das_ferramentas.count()):
+            if (barra := self.lugar_das_ferramentas.itemAt(k).widget()) is not None:
+                barra.setVisible(not vazio)
         self.com_graficos = com_graficos
         if com_graficos:
             self.vazio.titulo.setText(self.tr("Nenhuma figura ainda"))

@@ -8,6 +8,7 @@ métodos. As contas são de ``dados/arrumar.py``.
 from __future__ import annotations
 
 from collections.abc import Callable, Collection
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -15,10 +16,12 @@ from PySide6.QtCore import QObject, QPoint, QPointF, QSize, Qt
 from PySide6.QtGui import QAction, QGuiApplication, QImageReader, QKeySequence
 from PySide6.QtWidgets import QMenu
 
+from ...componentes.arrastar_vista import imagens_dos_dados
 from ...componentes.toast import Toast
 from ...dados import arrumar, no_mouse
 from ...dados.figura import Figura, FiguraInvalida
-from ...dados.objetos_da_pagina import DE_TEXTO, TIPOS, Objeto
+from ...dados.formas_prontas import FormaPronta
+from ...dados.objetos_da_pagina import DE_TEXTO, TIPOS, Objeto, juntar_trechos
 from ...idioma import N_
 from ...modelo.objetos import novo_id
 from ...tema.icones import IconeDoTema
@@ -29,7 +32,6 @@ if TYPE_CHECKING:
     from .area import AreaDeFiguras
 
 PASSO_DA_COPIA_MM = 5.0
-IMAGENS = ("png", "jpg", "jpeg", "tif", "tiff")
 LARGURA_DE_UMA_IMAGEM = 0.4
 """A imagem nova ocupa esta parte da largura da página."""
 ALINHAR = {
@@ -160,12 +162,29 @@ class EditorDeItens(QObject):
     def campos(self, texto: str, juntar: bool = False, **campos) -> bool:
         return self.mudar(lambda o: o.com(**campos), texto, juntar)
 
-    def quadro(self, texto: str, juntar: bool = False, **campos) -> bool:
-        """O lugar, o tamanho ou o giro de um item só, escrito nas propriedades."""
+    def estilo_do_texto(self, nome: str, ligado: bool) -> bool:
+        """O ``negrito`` ou o ``italico`` do objeto inteiro: os trechos que diferem dele voltam ao dele."""
+
+        def mudar(o: Objeto) -> Objeto:
+            return o.com(**{nome: ligado}, trechos=juntar_trechos(replace(t, **{nome: None}) for t in o.trechos))
+
+        return self.mudar(mudar, self.tr("Mudar o estilo do texto"))
+
+    def caixa_do_texto(self, automatica: bool) -> bool:
+        """A caixa do tamanho do texto, ou da largura que ele tem agora (e o texto passa a quebrar a linha nela)."""
         figura = self.figura
-        if figura is None or len(self.selecao) != 1:
+        quadros = self._quadros(figura) if figura is not None else {}
+        return self.mudar(
+            lambda o: o.com(largura=0.0, altura=0.0) if automatica else o.com(largura=round(quadros[o.id].largura, 1)),
+            self.tr("Mudar a caixa do texto"),
+        )
+
+    def quadro(self, texto: str, juntar: bool = False, id_: str = "", **campos) -> bool:
+        """O lugar, o tamanho ou o giro de um item só (``id_``, ou o escolhido), escrito nas propriedades."""
+        figura = self.figura
+        if figura is None or not (id_ or len(self.selecao) == 1):
             return False
-        id_ = self.selecao[0]
+        id_ = id_ or self.selecao[0]
         antes = self._quadros(figura)[id_]
         depois = antes._replace(**campos)
 
@@ -279,7 +298,7 @@ class EditorDeItens(QObject):
 
     def colar(self) -> None:
         dados = QGuiApplication.clipboard().mimeData()
-        imagens = [u.toLocalFile() for u in dados.urls() if u.toLocalFile().lower().endswith(IMAGENS)]
+        imagens = imagens_dos_dados(dados)
         if imagens:
             for caminho in imagens:
                 self.por_uma_imagem(Path(caminho))
@@ -304,6 +323,19 @@ class EditorDeItens(QObject):
         """A ferramenta do próximo gesto na página (a mesma de novo a larga)."""
         nova = Ferramenta(tipo, campos)
         self.folha.mao.usar(None if self.folha.mao.ferramenta == nova else nova)
+
+    def usar_a_forma(self, f: FormaPronta) -> None:
+        """A forma pronta na mão; a imagem pede o arquivo na hora."""
+        if self.figura is None:
+            return
+        if f.tipo == "imagem":
+            self.pedir_uma_imagem()
+        else:
+            self.usar(f.tipo, **f.campos_na(self.figura))
+
+    def por_a_forma(self, f: FormaPronta, onde: tuple[float, float] | None = None) -> None:
+        if self.figura is not None:
+            self.por(f.tipo, onde, **f.campos_na(self.figura))
 
     def meio_da_vista(self) -> tuple[float, float]:
         """O meio do que se vê da página (mm)."""
@@ -346,6 +378,7 @@ class EditorDeItens(QObject):
         limite = figura.altura_mm * 0.8
         if altura > limite:
             largura, altura = largura * limite / altura, limite
+        self.area.inserir.imagens.lembrar(caminho)
         self.por("imagem", onde, arquivo=str(caminho), largura=round(largura, 2), altura=round(altura, 2))
 
     def trocar_a_imagem(self) -> None:
@@ -361,6 +394,19 @@ class EditorDeItens(QObject):
             ),
             self.tr("Trocar a imagem"),
         )
+
+    def imagem_na_proporcao(self) -> None:
+        """A altura que a imagem (com o corte dela) pede na largura de agora."""
+
+        def mudar(o: Objeto) -> Objeto:
+            tamanho = tamanho_da_imagem(Path(o.arquivo))
+            if tamanho.isEmpty():
+                return o
+            e, c, d, b = o.corte
+            fica = tamanho.height() * (1 - c - b) / (tamanho.width() * (1 - e - d))
+            return o.com(altura=round(o.largura * fica, 2))
+
+        self.mudar(mudar, self.tr("Voltar à proporção da imagem"))
 
     # ------------------------------------------------------------------ o texto
 
@@ -380,7 +426,7 @@ class EditorDeItens(QObject):
             self.folha.em_edicao = id_
         editor.terminou.connect(lambda trechos: self._editou(editor, id_, trechos, novo))
         if editor.codigo:
-            editor.mudou.connect(lambda trechos: self._previa_do_texto(id_, trechos))
+            editor.textoMudou.connect(lambda trechos: self._previa_do_texto(id_, trechos))
         self.folha.atualizar()
 
     def _previa_do_texto(self, id_: str, trechos) -> None:

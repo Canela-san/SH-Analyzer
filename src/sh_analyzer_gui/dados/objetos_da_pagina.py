@@ -257,6 +257,8 @@ class Objeto:
         if self.nome:
             return self.nome
         texto = " ".join(self.texto.split())
+        if texto and self.tipo == "chamada":
+            return f"{TIPOS[self.tipo]} {texto}"
         if texto and self.tipo in DE_TEXTO:
             return texto if len(texto) <= 40 else texto[:39].rstrip() + "…"
         return TIPOS[self.tipo]

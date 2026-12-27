@@ -59,10 +59,10 @@ def familia_do_qt(familia: str) -> str:
 
 
 class EditorDeTexto(QTextEdit):
-    """``terminou(trechos)``: gravou (``None``: desistiu). ``mudou(trechos)``: cada letra, para a prévia da equação."""
+    """``terminou(trechos)``: gravou (``None``: desistiu). ``textoMudou(trechos)``: cada letra, para a prévia da equação."""
 
     terminou = Signal(object)
-    mudou = Signal(object)
+    textoMudou = Signal(object)
 
     def __init__(self, folha: QWidget, o: Objeto, q: Quadro, por_mm: float, familia: str, letra_pt: float):
         super().__init__(folha)
@@ -214,7 +214,7 @@ class EditorDeTexto(QTextEdit):
 
     def _mudou(self) -> None:
         self._ajustar()
-        self.mudou.emit(self.trechos())
+        self.textoMudou.emit(self.trechos())
 
     def _ajustar(self) -> None:
         """A caixa do editor em volta do texto, no lugar em que ele sai na página."""

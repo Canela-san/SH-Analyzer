@@ -1,6 +1,7 @@
-"""Os desenhos dos ícones (docs/gui-plan.md, 12.6), sem Qt: o caminho SVG de cada um (do Lucide, ``lucide.py``, um traço
-num quadro de 24 px) e o SVG inteiro numa cor. ``icones.py`` os desenha nos botões; :func:`arquivo_svg` os põe em arquivo
-para o QSS, que só lê imagens de arquivos (a seta das caixas de escolha, em ``aplicar.gerar_qss``).
+"""Os desenhos dos ícones (docs/gui-plan.md, 12.6), sem Qt: o caminho SVG de cada um (do Lucide, ``lucide.py``, ou feito
+aqui, ``icones_proprios.py``: um traço num quadro de 24 px) e o SVG inteiro numa cor. ``icones.py`` os desenha nos botões;
+:func:`arquivo_svg` os põe em arquivo para o QSS, que só lê imagens de arquivos (a seta das caixas de escolha, em
+``aplicar.gerar_qss``).
 """
 
 from __future__ import annotations
@@ -11,7 +12,10 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from .lucide import CAMINHOS
+from . import lucide
+from .icones_proprios import CAMINHOS_PROPRIOS
+
+CAMINHOS = {**lucide.CAMINHOS, **CAMINHOS_PROPRIOS}
 
 _pasta_dos_arquivos: Path | None = None
 

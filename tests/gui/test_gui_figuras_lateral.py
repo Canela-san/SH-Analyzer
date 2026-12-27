@@ -8,6 +8,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
 from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtWidgets import QLabel  # noqa: E402
 from sh_analyzer_gui.areas.figuras import pagina as pagina_mod  # noqa: E402
 from sh_analyzer_gui.areas.figuras.secoes import secoes_fechadas  # noqa: E402
 from sh_analyzer_gui.dados import figura as fig  # noqa: E402
@@ -31,8 +32,7 @@ def test_a_pagina_no_caber_os_modelos_no_mais_e_as_abas(janela, qtbot, tmp_path)
     next(a for a in acoes if a.data() == "slide").trigger()
     assert len(janela.projeto.figuras) == antes + 1 and janela.projeto.figuras[-1].modelo == "slide"
     janela.projeto.pilha.undo()
-    # As abas: o clique num painel da página abre a do painel.
-    assert [props.tabText(i) for i in range(props.count())] == ["Figura", "Painel", "Elemento", "Exportar"]
+    # As propriedades são as do que está escolhido: o clique num painel da página mostra as dele.
     props.abrir_aba("figura")
     (id_do_painel,) = [p.id for p in janela.projeto.figuras[0].paineis]
     pagina.painelClicado.emit(id_do_painel)
@@ -42,7 +42,5 @@ def test_a_pagina_no_caber_os_modelos_no_mais_e_as_abas(janela, qtbot, tmp_path)
     assert eixos.aberta()
     eixos.alternar()
     assert not eixos.aberta() and "Eixos" in secoes_fechadas()
-    qtbot.mouseClick(
-        eixos.findChild(type(props.titulo_do_painel), "titulo_da_secao_da_figura"), Qt.MouseButton.LeftButton
-    )
+    qtbot.mouseClick(eixos.findChild(QLabel, "titulo_da_secao_da_figura"), Qt.MouseButton.LeftButton)
     assert eixos.aberta() and "Eixos" not in secoes_fechadas()

@@ -467,11 +467,31 @@ QListWidget#modelos_de_pagina::item {{ padding: 4px 8px; border-radius: 6px; col
 QListWidget#lista_de_figuras::item:hover:!selected, QListWidget#modelos_de_pagina::item:hover {{
     background: {t.elevada}; color: {t.texto}; }}
 QListWidget#lista_de_figuras::item:selected {{ background: {_rgba(t.acento, 0.13)}; color: {t.acento}; }}
+QToolButton#aba_de_inserir {{ background: transparent; border: none; border-radius: 6px; padding: 4px 0;
+                             color: {t.texto2}; font-size: 11px; }}
+QToolButton#aba_de_inserir:hover {{ background: {t.elevada}; color: {t.texto}; }}
+QToolButton#aba_de_inserir:checked {{ background: {_rgba(t.acento, 0.13)}; color: {t.acento}; }}
+QListWidget#azulejos, QListWidget#vistas_para_a_figura {{ background: transparent; border: none; outline: 0; }}
+QScrollArea#rolagem_de_inserir, QWidget#conteudo_de_inserir {{ background: transparent; border: none; }}
+QLabel#grupo_de_inserir {{ color: {t.texto}; font-weight: 600; padding-top: 6px; }}
+QLabel#nada_na_busca {{ color: {t.mudo}; padding: 24px; }}
+QWidget#painel_de_camadas {{ border-top: 1px solid {t.borda}; }}
+QListWidget#lista_de_camadas {{ background: transparent; border: none; outline: 0; padding: 0 6px; }}
 QScrollArea#rolagem_da_pagina, QWidget#suporte_da_folha {{ background: {t.fundo}; border: none; }}
 QWidget#barra_do_zoom {{ background: {t.elevada}; border: 1px solid {t.borda}; border-radius: 8px; }}
+QFrame#barra_de_ferramentas {{ background: {t.elevada}; border: 1px solid {t.borda}; border-radius: 8px; }}
+QToolButton#botao_da_ferramenta, QToolButton#arrumar_os_itens {{ background: transparent; border: none;
+                                                                 border-radius: 6px; }}
+QToolButton#botao_da_ferramenta:hover, QToolButton#arrumar_os_itens:hover {{ background: {t.superficie}; }}
+QToolButton#botao_da_ferramenta:checked {{ background: {_rgba(t.acento, 0.16)}; }}
 QLabel#zoom_da_pagina {{ color: {t.texto2}; }}
-QScrollArea#propriedades_da_figura, QWidget#conteudo_das_propriedades {{ background: {t.superficie}; border: none; }}
-QScrollArea#propriedades_da_figura {{ border-left: 1px solid {t.borda}; }}
+QStackedWidget#propriedades_da_figura {{ background: {t.superficie}; border-left: 1px solid {t.borda}; }}
+QWidget#conteudo_das_propriedades, QWidget#cabeca_das_propriedades {{ background: {t.superficie}; border: none; }}
+QLabel#titulo_das_propriedades {{ color: {t.texto}; font-size: 15px; font-weight: 600; }}
+QLabel#detalhe_das_propriedades {{ color: {t.mudo}; }}
+QToolButton#botao_da_propriedade {{ background: transparent; border: 1px solid transparent; border-radius: 5px; }}
+QToolButton#botao_da_propriedade:hover {{ background: {t.elevada}; border-color: {t.borda}; }}
+QToolButton#botao_da_propriedade:checked {{ background: {_rgba(t.acento, 0.13)}; }}
 QFrame#secao_da_figura {{ border-bottom: 1px solid {t.borda}; }}
 QLabel#titulo_da_secao_da_figura {{ color: {t.texto}; font-weight: 600; }}
 QLabel#rotulo_da_propriedade, QLabel#largura_da_figura {{ color: {t.texto2}; }}

@@ -76,11 +76,16 @@ def test_cada_icone_e_desenhado_na_cor_pedida(qapp, nome):
     assert icones.icone(nome, "#ff0000", 24) is icone  # do cache
 
 
-def test_os_icones_sao_todos_do_lucide():
-    """VIS-07: uma família só. O arquivo é o que a ferramenta gera, e cada ícone usado na interface existe nele."""
+def test_os_icones_sao_do_lucide_ou_feitos_como_os_dele():
+    """VIS-07: uma família só. ``lucide.py`` é o que a ferramenta gera; os próprios (o que o Lucide não tem) ficam noutro
+    arquivo, sem repetir um nome e no mesmo formato."""
+    from sh_analyzer_gui.tema import icones_proprios, lucide
+
     raiz = Path(__file__).resolve().parents[2]
     ferramenta = runpy.run_path(str(raiz / "empacotamento" / "icones_lucide.py"))
-    assert set(icones.CAMINHOS) == set(ferramenta["ICONES"])
+    assert set(lucide.CAMINHOS) == set(ferramenta["ICONES"])
+    assert not set(lucide.CAMINHOS) & set(icones_proprios.CAMINHOS_PROPRIOS)
+    assert set(icones.CAMINHOS) == set(lucide.CAMINHOS) | set(icones_proprios.CAMINHOS_PROPRIOS)
     for nome, d in icones.CAMINHOS.items():
         assert d.startswith("M") and " m" not in d, nome  # um "m" depois de outro caminho seria relativo a ele
     caminho, forma = ferramenta["caminho"], ET.fromstring

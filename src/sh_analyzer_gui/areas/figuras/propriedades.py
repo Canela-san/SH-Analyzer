@@ -1,22 +1,18 @@
-"""As propriedades da figura escolhida (a direita do F1), em abas: **Figura** (a página, o estilo, a grade), **Painel**
-(o painel escolhido, os eixos e os traços dele), **Elemento** (o inset e as anotações) e **Exportar**. O clique num
-painel da página abre a aba dele; cada seção fecha pela seta do título e fica lembrada (``secoes.secao``).
+"""As propriedades do que está escolhido na página das Figuras (à direita; docs/plan-v1.5.md, FIG-05), sem abas: sem nada
+escolhido, a **página** (o tamanho, o fundo, as margens, o estilo, a grade); num painel, o **painel** (a vista, os eixos, os
+traços, a legenda, o inset, as anotações); num objeto livre, o **objeto** (``propriedades_do_objeto.py``). A **exportação**
+abre no lugar delas pelo botão Exportar e fecha pelo x. Cada seção fecha pela seta do título e fica lembrada
+(``secoes.secao``).
 
-O conteúdo: a página (o nome, o modelo, a altura, os números), o estilo
-(``estilo.py``: as letras, as espessuras, as marcas, a moldura, a grade e os modelos de estilo), a grade (as linhas,
-as colunas, os eixos compartilhados, pôr um painel) e o painel escolhido (a vista dele, ligado ou congelado, o
-rótulo, tirá-lo; os eixos e os traços dele, ``elementos.py``; o inset e as anotações, ``anotacoes.py``).
-
-Cada mudança sai como a figura nova (``mudar``), que a área empilha como um passo de desfazer (``MudarFigura``); a
-altura e o tamanho da letra, girados, juntam os passos seguidos. Congelar pede a cópia da vista à área
-(``congelarPedido``): ela é que conhece o projeto e o que a vista mostra.
+Cada mudança sai como a figura nova (``mudar``), que a área empilha como um passo de desfazer (``MudarFigura``); os números
+girados juntam os passos seguidos. Congelar pede a cópia da vista à área (``congelarPedido``): ela é que conhece o projeto e
+o que a vista mostra.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
-from typing import cast
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QPainter
@@ -29,7 +25,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QScrollArea,
     QSpinBox,
-    QTabWidget,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -37,15 +33,18 @@ from PySide6.QtWidgets import (
 from ... import idioma
 from ...areas.figuras.secoes import SecaoDaFigura
 from ...componentes.basicos import Botao, RolagemVertical, Segmentado
-from ...componentes.numeros import formatar_campo
 from ...dados import figura as fig
+from ...dados.arrumar import quadro_do_painel
 from ...dados.desenho_da_figura import EixosDoPainel
 from ...dados.figura import Figura, FiguraInvalida, Painel
 from ...tema.aplicar import aparencia
 from .anotacoes import SecaoDasAnotacoes, SecaoDoInset
+from .campos import BotaoDeCor, CampoDaPagina, LugarETamanho, botao, escolha, fileira
 from .elementos import SecaoDosEixos, SecaoDosTracos, TracoDoPainel
 from .estilo import SecaoDoEstilo
 from .exportacao import SecaoDeExportacao
+from .painel_de_inserir import tamanho_da_pagina
+from .propriedades_do_objeto import Arranjo, PropriedadesDoObjeto, titulo_dos_itens
 from .secoes import campo_decimal, secao
 from .textos_e_legenda import SecaoDaLegenda, SecaoDosTextos
 
@@ -59,7 +58,10 @@ TIPOS = {
 }
 
 
-ABAS = ("figura", "painel", "elemento", "exportar")
+ABAS = ("figura", "painel", "objeto", "exportar")
+"""As páginas da coluna, uma por tipo de escolha."""
+DENTRO_DO_PAINEL = {"elemento": "inset_ligado"}
+"""O que já foi uma aba e agora é um pedaço da página do painel."""
 
 
 OPACIDADE_DO_VEU = 0.55
@@ -87,7 +89,48 @@ class _Veu(QWidget):
         QPainter(self).fillRect(self.rect(), cor)
 
 
-class PropriedadesDaFigura(QTabWidget):
+class Coluna(QWidget):
+    """Uma página da coluna: o que está escolhido, em cima, e as seções dele numa rolagem."""
+
+    def __init__(self, chave: str, titulo: str, parent: QWidget):
+        super().__init__(parent)
+        self.titulo = QLabel(titulo)
+        self.titulo.setObjectName("titulo_das_propriedades")
+        self.detalhe = QLabel()
+        self.detalhe.setObjectName("detalhe_das_propriedades")
+        nomes = QVBoxLayout()
+        nomes.setSpacing(0)
+        nomes.addWidget(self.titulo)
+        nomes.addWidget(self.detalhe)
+        cabeca = QWidget(self)
+        cabeca.setObjectName("cabeca_das_propriedades")
+        self.cabeca = QHBoxLayout(cabeca)
+        self.cabeca.setContentsMargins(16, 10, 10, 8)
+        self.cabeca.addLayout(nomes, 1)
+        self.rolagem = RolagemVertical(self)
+        self.rolagem.setObjectName(f"aba_{chave}_da_figura")
+        self.rolagem.setAccessibleName(titulo)
+        conteudo = QWidget(self.rolagem)
+        conteudo.setObjectName("conteudo_das_propriedades")
+        self.coluna = QVBoxLayout(conteudo)
+        self.coluna.setContentsMargins(16, 0, 16, 16)
+        self.coluna.setSpacing(6)
+        self.rolagem.setWidget(conteudo)
+        fora = QVBoxLayout(self)
+        fora.setContentsMargins(0, 0, 0, 0)
+        fora.setSpacing(0)
+        fora.addWidget(cabeca)
+        fora.addWidget(self.rolagem, 1)
+
+    def nomear(self, titulo: str, detalhe: str = "") -> None:
+        # O nome longo (um texto, um arquivo) não alarga a coluna.
+        self.titulo.setText(self.titulo.fontMetrics().elidedText(titulo, Qt.TextElideMode.ElideRight, 200))
+        self.titulo.setToolTip(titulo)
+        self.detalhe.setText(detalhe)
+        self.detalhe.setVisible(bool(detalhe))
+
+
+class PropriedadesDaFigura(QStackedWidget):
     mudar = Signal(object, str, bool)  # a figura nova, o texto do passo, se junta com o anterior
     congelarPedido = Signal(str, bool)  # o painel, congelar (ou religar)
     acrescentarPedido = Signal()
@@ -95,35 +138,36 @@ class PropriedadesDaFigura(QTabWidget):
     estiloParaTodasPedido = Signal()  # o estilo desta figura em todas as do projeto
     salvarModeloPedido = Signal()  # a figura (a grade, o estilo, a página) como modelo de figura
     imagemPedida = Signal(str, bool)  # o painel, pôr (pergunta o arquivo) ou tirar a imagem
+    imagemDeFundoPedida = Signal()
     pranchetaPedida = Signal(bool)  # a composição livre ligada (cada painel onde está) ou a grade
+    paginaPedida = Signal()  # largar a escolha: as propriedades da página
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("propriedades_da_figura")
-        self.setDocumentMode(True)
         self._veu = _Veu(self)
         self.figura: Figura | None = None
         self.painel: Painel | None = None
+        self.itens: list = []  # os itens escolhidos com a mão
         self._vistas: list[tuple[str, str, str]] = []
         self._enchendo = False
         self.eixos: dict[str, EixosDoPainel] = {}  # os do último desenho, por painel
         self.tracos_de: Callable[[Painel], list[TracoDoPainel]] = lambda _p: []
 
-        self._colunas: dict[str, QVBoxLayout] = {}
-        for chave, nome in zip(
-            ABAS, (self.tr("Figura"), self.tr("Painel"), self.tr("Elemento"), self.tr("Exportar")), strict=True
-        ):
-            rolagem = RolagemVertical(self)
-            rolagem.setObjectName(f"aba_{chave}_da_figura")
-            rolagem.setAccessibleName(nome)
-            conteudo = QWidget(rolagem)
-            conteudo.setObjectName("conteudo_das_propriedades")
-            coluna = QVBoxLayout(conteudo)
-            coluna.setContentsMargins(16, 8, 16, 16)
-            coluna.setSpacing(6)
-            rolagem.setWidget(conteudo)
-            self.addTab(rolagem, nome)
-            self._colunas[chave] = coluna
+        nomes = (self.tr("Página"), self.tr("Painel"), self.tr("Objeto"), self.tr("Exportar"))
+        self.paginas = {chave: Coluna(chave, nome, self) for chave, nome in zip(ABAS, nomes, strict=True)}
+        self._colunas = {chave: pagina.coluna for chave, pagina in self.paginas.items()}
+        for pagina in self.paginas.values():
+            self.addWidget(pagina)
+        for chave in ("painel", "objeto"):
+            volta = Botao(self.tr("Página"), "fantasma", "pagina")
+            volta.setObjectName("voltar_a_pagina")
+            volta.setToolTip(self.tr("As propriedades da página inteira (ou clique fora dos itens dela)"))
+            volta.clicked.connect(self.paginaPedida)
+            self.paginas[chave].cabeca.addWidget(volta, 0, Qt.AlignmentFlag.AlignTop)
+        self.fechar_exportacao = botao(self.tr("Fechar"), "x", self.mostrar_o_escolhido)
+        self.fechar_exportacao.setObjectName("fechar_a_exportacao")
+        self.paginas["exportar"].cabeca.addWidget(self.fechar_exportacao, 0, Qt.AlignmentFlag.AlignTop)
         self.coluna = self._colunas["figura"]
 
         # A página
@@ -135,26 +179,72 @@ class PropriedadesDaFigura(QTabWidget):
         for m in fig.MODELOS:
             self.modelo.addItem(idioma.t(m.nome), m.id)
         self.modelo.activated.connect(self._modelo)
-        self.largura = QLabel()
+        self.largura = CampoDaPagina(self.tr("Largura da página"), *fig.LARGURA_MM)
         self.largura.setObjectName("largura_da_figura")
-        self.altura = campo_decimal("mm", fig.ALTURA_MINIMA_MM, 1189.0, 1.0)
+        self.largura.mudouMm.connect(lambda v: self._tamanho(v, self._aberta.altura_mm))
+        self.altura = CampoDaPagina(self.tr("Altura da página"), fig.ALTURA_MINIMA_MM, fig.LARGURA_MM[1])
         self.altura.setObjectName("altura_da_figura")
-        self.altura.setAccessibleName(self.tr("Altura da página"))
-        self.altura.valueChanged.connect(self._altura)
+        self.altura.mudouMm.connect(lambda v: self._tamanho(self._aberta.largura_mm, v))
+        self.unidade = escolha(self.tr("Unidade"), {u: u for u in fig.UNIDADES_DA_PAGINA}, self._unidade)
+        self.unidade.setObjectName("unidade_da_figura")
+        self.unidade.setMinimumContentsLength(3)
+        self.virar = botao(self.tr("Trocar a largura pela altura (retrato ou paisagem)"), "virar", self._virar)
+        self.virar.setObjectName("virar_a_pagina")
+        self.fundo = BotaoDeCor(self.tr("Cor do fundo"), self.tr("Branco"))
+        self.fundo.setObjectName("fundo_da_pagina")
+        self.fundo.corMudou.connect(
+            lambda c: self._tentar(lambda: self._aberta.com(fundo=c), self.tr("Mudar o fundo da página"))
+        )
+        self.imagem_de_fundo = Botao(self.tr("Imagem…"), "secundario", "imagem")
+        self.imagem_de_fundo.setObjectName("imagem_de_fundo")
+        self.imagem_de_fundo.clicked.connect(self.imagemDeFundoPedida)
+        self.sem_imagem_de_fundo = botao(
+            self.tr("Tirar a imagem de fundo"),
+            "x",
+            lambda: self._tentar(lambda: self._aberta.com(imagem_de_fundo=""), self.tr("Tirar a imagem de fundo")),
+        )
+        self.margens = CampoDaPagina(self.tr("Margens"), 0.0, 500.0)
+        self.margens.setObjectName("margens_da_pagina")
+        self.margens.setToolTip(
+            self.tr("As linhas de guia em volta da página: os objetos grudam nelas; não se imprimem")
+        )
+        self.margens.mudouMm.connect(
+            lambda v: self._tentar(
+                lambda: self._aberta.com(margens_mm=(v,) * 4 if v else ()), self.tr("Mudar as margens"), juntar=True
+            )
+        )
+        self.sangria = CampoDaPagina(self.tr("Sangria"), *fig.SANGRIA_MM)
+        self.sangria.setObjectName("sangria_da_pagina")
+        self.sangria.setToolTip(
+            self.tr(
+                "Quanto o fundo passa da borda, para a gráfica cortar sem deixar um fio branco (o comum são 3 mm). "
+                "Ela só sai no arquivo com a opção Com a sangria, na exportação"
+            )
+        )
+        self.sangria.mudouMm.connect(
+            lambda v: self._tentar(lambda: self._aberta.com(sangria_mm=v), self.tr("Mudar a sangria"), juntar=True)
+        )
         self.idioma = Segmentado([self.tr("1,5 (pt-BR)"), self.tr("1.5 (en)")])
         self.idioma.setObjectName("idioma_da_figura")
         self.idioma.escolhaMudou.connect(self._idioma)
-        tamanho = QHBoxLayout()
-        tamanho.setSpacing(6)
-        tamanho.addWidget(self.largura)
-        tamanho.addWidget(QLabel("×"))
-        tamanho.addWidget(self.altura, 1)
+        tamanho = QVBoxLayout()
+        tamanho.setSpacing(4)
+        lados = QHBoxLayout()
+        lados.setSpacing(6)
+        lados.addWidget(self.largura, 1)
+        lados.addWidget(QLabel("×"))
+        lados.addWidget(self.altura, 1)
+        tamanho.addLayout(lados)
+        tamanho.addLayout(fileira(self.unidade, self.virar))
         self._secao(
             self.tr("Página"),
             [
                 (self.tr("Nome"), self.nome),
                 (self.tr("Modelo"), self.modelo),
                 (self.tr("Tamanho"), tamanho),
+                (self.tr("Fundo"), fileira(self.fundo, self.imagem_de_fundo, self.sem_imagem_de_fundo)),
+                (self.tr("Margens"), self.margens),
+                (self.tr("Sangria"), self.sangria),
                 (self.tr("Números"), self.idioma),
             ],
         )
@@ -238,9 +328,8 @@ class PropriedadesDaFigura(QTabWidget):
         self.prancheta.setObjectName("composicao_livre")
         self.prancheta.setToolTip(
             self.tr(
-                "A prancheta: cada painel em qualquer lugar da página. Shift e arrastar o "
-                "painel o move; pelo canto de baixo à direita, muda o tamanho, com as guias "
-                "nas bordas dos outros (o Alt solta delas). Desligada, a grade volta"
+                "Solta os painéis da grade: cada um vai a qualquer lugar da página, arrastado, e muda de tamanho pelas "
+                "alças, com as guias. O duplo clique entra nos dados dele. Desligada, a grade volta"
             )
         )
         self.prancheta.toggled.connect(lambda v: None if self._enchendo else self.pranchetaPedida.emit(v))
@@ -265,7 +354,6 @@ class PropriedadesDaFigura(QTabWidget):
         )
 
         # O painel escolhido
-        self.titulo_do_painel = QLabel()
         self.vista = QComboBox()
         self.vista.setObjectName("vista_do_painel")
         self.vista.activated.connect(self._vista)
@@ -315,8 +403,19 @@ class PropriedadesDaFigura(QTabWidget):
         self.sem_painel.setWordWrap(True)
         self._colunas["painel"].addWidget(self.sem_painel)
         self.coluna = self._colunas["painel"]
+        self.lugar = LugarETamanho()
+        self.soltar_da_grade = Botao(self.tr("Soltar da grade"), "secundario", "mao")
+        self.soltar_da_grade.setObjectName("soltar_da_grade")
+        self.soltar_da_grade.setToolTip(self.prancheta.toolTip())
+        self.soltar_da_grade.clicked.connect(lambda: self.pranchetaPedida.emit(True))
+        self.arranjo = Arranjo()
+        lugar = QVBoxLayout()
+        lugar.setSpacing(8)
+        for w in (self.lugar, self.arranjo):
+            lugar.addWidget(w)
+        lugar.addWidget(self.soltar_da_grade, 0, Qt.AlignmentFlag.AlignLeft)
         self.secao_do_painel = self._secao(
-            self.titulo_do_painel,
+            self.tr("Conteúdo"),
             [
                 (self.tr("Vista"), self.vista),
                 (self.tr("Estado"), self.estado),
@@ -325,6 +424,10 @@ class PropriedadesDaFigura(QTabWidget):
                 ("", self.tirar),
             ],
         )
+        self.secao_do_lugar = secao(
+            self.tr("Posição e tamanho"), [("", lugar)], chave="painel_lugar", pai=self.coluna.parentWidget()
+        )
+        self.coluna.addWidget(self.secao_do_lugar)
         self.secao_dos_textos = SecaoDosTextos(self._tentar, self.coluna.parentWidget())
         self.secao_dos_eixos = SecaoDosEixos(self._tentar, self.coluna.parentWidget())
         self.secao_da_legenda = SecaoDaLegenda(self._tentar, self.coluna.parentWidget())
@@ -334,12 +437,14 @@ class PropriedadesDaFigura(QTabWidget):
         for secao_do_painel in (
             self.secao_dos_textos,
             self.secao_dos_eixos,
-            self.secao_da_legenda,
             self.secao_dos_tracos,
+            self.secao_da_legenda,
+            self.secao_do_inset,
+            self.secao_das_anotacoes,
         ):
             self._colunas["painel"].addWidget(secao_do_painel)
-        for secao_do_painel in (self.secao_do_inset, self.secao_das_anotacoes):
-            self._colunas["elemento"].addWidget(secao_do_painel)
+        self.objeto = PropriedadesDoObjeto()
+        self._colunas["objeto"].addWidget(self.objeto)
 
         for caixa in (self.modelo, self.familia, self.vista):  # os nomes longos não alargam o painel
             caixa.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
@@ -364,29 +469,49 @@ class PropriedadesDaFigura(QTabWidget):
         return self.figura
 
     def abrir_aba(self, chave: str) -> None:
-        """Abre a aba ``chave`` (``"figura"``, ``"painel"``, ``"elemento"``, ``"exportar"``)."""
-        self.setCurrentIndex(ABAS.index(chave))
+        """Mostra a página ``chave`` (``"figura"``, ``"painel"``, ``"objeto"``, ``"exportar"``), ou o pedaço dela que já foi
+        uma aba (``"elemento"``)."""
+        if chave in DENTRO_DO_PAINEL:
+            self.mostrar_o_campo(DENTRO_DO_PAINEL[chave])
+            return
+        self.setCurrentWidget(self.paginas[chave])
 
     def aba(self, chave: str) -> QScrollArea:
-        return cast(QScrollArea, self.widget(ABAS.index(chave)))
+        return self.paginas[chave].rolagem
+
+    def mostrar_o_escolhido(self) -> None:
+        """A página do que está escolhido: os itens da mão, o painel ou, sem nada, a da figura."""
+        if any(not isinstance(i, Painel) for i in self.itens) or len(self.itens) > 1:
+            self.abrir_aba("objeto")
+        elif self.itens:
+            self.abrir_aba("painel")
+        else:
+            self.abrir_aba("figura")
+
+    def mostrar_os_itens(self, itens: list, quadro) -> None:
+        """Os itens escolhidos com a mão (``quadro``: a caixa deles): as propriedades são as deles."""
+        self.itens = itens
+        if self.figura is None:
+            return
+        if any(not isinstance(i, Painel) for i in itens) or len(itens) > 1:
+            self.objeto.mostrar(self.figura, itens, quadro)
+            self.paginas["objeto"].nomear(*titulo_dos_itens(itens))
 
     def mostrar_o_campo(self, nome: str) -> None:
-        """Leva ao campo ``nome`` (o objectName): a aba dele, as seções em volta abertas e a rolagem até ele."""
+        """Leva ao campo ``nome`` (o objectName): a página dele, as seções em volta abertas e a rolagem até ele."""
         campo = self.findChild(QWidget, nome)
         if campo is None:
             return
-        for k in range(self.count()):
-            if self.aba(ABAS[k]).isAncestorOf(campo):
-                self.setCurrentIndex(k)
-                break
+        chave = next((c for c in ABAS if self.aba(c).isAncestorOf(campo)), "")
+        if not chave:
+            return
+        self.setCurrentWidget(self.paginas[chave])
         pai = campo.parentWidget()
         while pai is not None and pai is not self:
             if isinstance(pai, SecaoDaFigura) and not pai.aberta():
                 pai.alternar()
             pai = pai.parentWidget()
-        rolagem = self.currentWidget()
-        if isinstance(rolagem, QScrollArea):
-            rolagem.ensureWidgetVisible(campo)
+        self.aba(chave).ensureWidgetVisible(campo)
 
     def _secao(self, titulo: str | QLabel, linhas) -> QFrame:
         quadro = secao(titulo, linhas, pai=self.coluna.parentWidget())
@@ -403,25 +528,34 @@ class PropriedadesDaFigura(QTabWidget):
         """A figura (``None``: nada escolhido), o painel escolhido e as vistas do projeto (id, nome, tipo)."""
         self.figura, self._vistas = figura, vistas
         self.painel = next((p for p in figura.paineis if p.id == painel), None) if figura is not None else None
-        for i in range(self.count()):
-            self.aba(ABAS[i]).setEnabled(figura is not None)
-        # Sem figura, tudo desativado (as abas também) e apagado pelo véu: fica claro que nada aqui vale ainda, e não
-        # parece travado.
-        self.tabBar().setEnabled(figura is not None)
+        # Sem figura, tudo desativado e apagado pelo véu: fica claro que nada aqui vale ainda, e não parece travado.
+        for pagina in self.paginas.values():
+            pagina.setEnabled(figura is not None)
         self._veu.setGeometry(self.rect())
         self._veu.setVisible(figura is None)
         self._veu.raise_()
         self.sem_painel.setVisible(self.painel is None)
         self.exportacao.mostrar(figura)
         if figura is None:
+            self.itens = []
+            self.abrir_aba("figura")
             return
+        self.paginas["figura"].nomear(figura.nome, tamanho_da_pagina(figura.largura_mm, figura.altura_mm))
+        self.paginas["exportar"].nomear(self.tr("Exportar"), figura.nome)
         self._enchendo = True
         try:
             self.nome.setText(figura.nome)
             self.modelo.setCurrentIndex(self.modelo.findData(figura.modelo))
-            self.largura.setText(f"{formatar_campo(figura.largura_mm, 'g')} mm")
-            self.altura.setRange(fig.ALTURA_MINIMA_MM, figura.altura_maxima_mm)
-            self.altura.setValue(figura.altura_mm)
+            self.largura.mostrar(figura.largura_mm, figura.unidade)
+            self.altura.mostrar(figura.altura_mm, figura.unidade)
+            self.unidade.setCurrentIndex(self.unidade.findData(figura.unidade))
+            self.fundo.mostrar(figura.fundo or "#ffffff")
+            self.imagem_de_fundo.setToolTip(
+                figura.imagem_de_fundo or self.tr("Uma imagem que cobre a página inteira, atrás de tudo")
+            )
+            self.sem_imagem_de_fundo.setVisible(bool(figura.imagem_de_fundo))
+            self.margens.mostrar(figura.margens_mm[0] if figura.margens_mm else 0.0, figura.unidade)
+            self.sangria.mostrar(figura.sangria_mm, "mm")
             self.idioma.escolher(IDIOMAS.index(figura.idioma))
             menor = fig.menor_grade(figura)
             self.linhas.setMinimum(menor[0])
@@ -463,10 +597,18 @@ class PropriedadesDaFigura(QTabWidget):
     def _mostrar_o_painel(self, figura: Figura) -> None:
         p = self.painel
         self.secao_do_painel.setVisible(p is not None)
+        self.secao_do_lugar.setVisible(p is not None)
         for secao_do_painel in self._secoes_do_painel:
             secao_do_painel.setVisible(p is not None and not p.vazio)
         if p is None:
+            self.paginas["painel"].nomear(self.tr("Painel"))
             return
+        self.lugar.setVisible(figura.livre)
+        self.arranjo.setVisible(figura.livre)
+        self.soltar_da_grade.setVisible(not figura.livre)
+        if figura.livre:
+            self.lugar.mostrar(quadro_do_painel(figura, p), figura.unidade, com_giro=False)
+            self.arranjo.mostrar([p])
         if not p.vazio:
             e = self.eixos.get(p.id)
             self.secao_dos_textos.mostrar(figura, p)
@@ -477,7 +619,12 @@ class PropriedadesDaFigura(QTabWidget):
             self.secao_do_inset.mostrar(figura, p, e)
             self.secao_das_anotacoes.mostrar(figura, p, e)
         automatico = figura.rotulos()[p.id] if p.rotulo is None else ""
-        self.titulo_do_painel.setText(self.tr("Painel {}").format(figura.rotulos()[p.id] or "").strip())
+        nome = (
+            p.congelado.nome if p.congelado is not None else next((v[1] for v in self._vistas if v[0] == p.vista), "")
+        )
+        self.paginas["painel"].nomear(
+            self.tr("Painel {}").format(figura.rotulos()[p.id] or "").strip(), p.titulo or nome
+        )
         self.vista.clear()
         self.vista.addItem(self.tr("(nenhuma)"), None)
         for id_, nome, tipo in self._vistas:
@@ -535,8 +682,21 @@ class PropriedadesDaFigura(QTabWidget):
             self.tr("Trocar a página para {}").format(self.modelo.currentText()),
         )
 
-    def _altura(self, valor: float) -> None:
-        self._tentar(lambda: self._aberta.com(altura_mm=valor), self.tr("Mudar a altura"), juntar=True)
+    def _tamanho(self, largura_mm: float, altura_mm: float) -> None:
+        self._tentar(
+            lambda: fig.com_o_tamanho(self._aberta, largura_mm, altura_mm),
+            self.tr("Mudar o tamanho da página"),
+            juntar=True,
+        )
+
+    def _virar(self) -> None:
+        self._tentar(
+            lambda: fig.com_o_tamanho(self._aberta, self._aberta.altura_mm, self._aberta.largura_mm),
+            self.tr("Virar a página"),
+        )
+
+    def _unidade(self, unidade: str) -> None:
+        self._tentar(lambda: self._aberta.com(unidade=unidade), self.tr("Mudar a unidade da página"))
 
     def _idioma(self, indice: int) -> None:
         self._tentar(lambda: self._aberta.com(idioma=IDIOMAS[indice]), self.tr("Mudar os números"))

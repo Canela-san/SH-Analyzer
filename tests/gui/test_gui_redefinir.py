@@ -34,7 +34,7 @@ def test_a_pagina_das_figuras_sem_figura(janela, qtbot, tmp_path):  # noqa: F811
     assert area.figura is None and not area.tem_graficos()
     assert pagina.vazio.isVisible() and not area.conferencia.isVisibleTo(area)
     assert props._veu.isVisible() and props._veu.geometry() == props.rect()
-    assert not props.tabBar().isEnabled() and not props.widget(0).isEnabled()
+    assert not props.widget(0).isEnabled()
     assert pagina.botao_ir_para_a_analise.isVisible() and pagina.botao_pagina_em_branco.isVisible()
     assert not pagina.botao_nova_figura.isVisible()
     qtbot.mouseClick(pagina.botao_ir_para_a_analise, Qt.MouseButton.LeftButton)
@@ -50,7 +50,7 @@ def test_a_pagina_das_figuras_sem_figura(janela, qtbot, tmp_path):  # noqa: F811
     qtbot.mouseClick(pagina.botao_nova_figura, Qt.MouseButton.LeftButton)
     assert area.figura is not None and area.figura.vistas_ligadas()
     assert not pagina.vazio.isVisible() and area.conferencia.isVisibleTo(area)
-    assert not props._veu.isVisible() and props.tabBar().isEnabled() and props.widget(0).isEnabled()
+    assert not props._veu.isVisible() and props.widget(0).isEnabled()
 
 
 def test_o_mouse_nao_muda_as_propriedades_apagadas(janela, qtbot):  # noqa: F811

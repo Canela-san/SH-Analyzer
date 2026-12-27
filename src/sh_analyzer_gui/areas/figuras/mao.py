@@ -315,6 +315,8 @@ class Mao:
             a, b = self.mm(g.de), self.mm(g.ate)
             dentro = no_mouse.no_laco(g.base, g.quadros, a, b) if g.andou else []
             self.escolher([*g.ids, *dentro])
+            if not g.andou:
+                self.folha.paginaClicada.emit()
         elif g.tipo == "criar":
             self._criou(g, mods)
         elif not g.andou:

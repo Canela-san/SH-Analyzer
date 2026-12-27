@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMenu,
+    QSplitter,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -54,9 +55,9 @@ from shiboken6 import isValid
 
 from ... import idioma
 from ...componentes import area_de_transferencia
-from ...componentes.arrastar_vista import MIME_DA_VISTA, dados_da_vista
 from ...componentes.numeros import decimal, formatar_bytes, formatar_campo
 from ...componentes.painel import EstadoVazio, TituloDoPainel
+from ...componentes.paleta import normalizar
 from ...componentes.toast import Toast
 from ...configuracao import gravar, ler_texto
 from ...dados import figura as fig
@@ -66,6 +67,7 @@ from ...dados.desenho_da_figura import colher, pontos, vista_do_painel
 from ...dados.exportar_figura import OpcoesDeExportacao, OpcoesInvalidas, em_bytes, nome_do_arquivo
 from ...dados.exportar_figura import exportar as exportar_figura
 from ...dados.figura import Figura, Painel
+from ...dados.formas_prontas import pronta
 from ...dados.pacote import empacotar as empacotar_figura
 from ...dados.pagina_viva import comparar
 from ...dados.perfis_de_exportacao import plano_da_exportacao
@@ -78,15 +80,17 @@ from ...servicos.tarefas import Tarefa
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
 from ...tema.tokens import CLARO, cor_do_traco
-from ..analise.arvore import PAPEL_ALCA, PAPEL_OBJETO, PAPEL_TIPO, DelegadoDaArvore
 from ..analise.barra_de_anotacao import amostra_de_cor
 from . import edicao_na_pagina as edicao
+from .barra_de_ferramentas import BarraDeFerramentas
 from .camadas_na_tela import Desenhista, PaginaPronta
 from .conferencia import ConferenciaDaFigura
 from .dados_do_projeto import DadosDoProjeto
 from .editor_de_itens import EditorDeItens
 from .elementos import TracoDoPainel
+from .lista_de_camadas import PainelDeCamadas, camadas
 from .pagina import PaginaDaFigura
+from .painel_de_inserir import PainelDeInserir
 from .propriedades import PropriedadesDaFigura
 
 ESPERA_MS = 120  # junta os pedidos de desenho de uma rajada (girar a altura, o zoom da vista)
@@ -167,6 +171,21 @@ def miniatura_da_imagem(imagem: QImage, lado: int = LADO_DA_MINIATURA, razao: fl
     return QIcon(quadro)
 
 
+def miniatura_do_painel(imagem: QImage, tamanho: QSize, razao: float = 1.0) -> QIcon:
+    """O último desenho de um painel, encolhido, no branco da página: a miniatura da vista dele."""
+    pequena = imagem.scaled(
+        tamanho * razao, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+    )
+    pequena.setDevicePixelRatio(1.0)
+    quadro = QPixmap(pequena.size())
+    quadro.fill(QColor("#ffffff"))
+    p = QPainter(quadro)
+    p.drawImage(0, 0, pequena)
+    p.end()
+    quadro.setDevicePixelRatio(razao)
+    return QIcon(quadro)
+
+
 class ListaDeFiguras(QListWidget):
     """As figuras do projeto: a miniatura da última página desenhada de cada uma, e a ordem arrastando (5.7)."""
 
@@ -199,40 +218,25 @@ class ListaDeFiguras(QListWidget):
             QTimer.singleShot(0, lambda: self.figuraMovida.emit(movida, depois.index(movida)))
 
 
-class ListaDeVistas(QListWidget):
-    """As vistas do projeto ao lado das figuras: cada uma se arrasta até a página. Desenhadas como na árvore do
-    projeto (VIS-04): o ícone do tipo, o hover e a alça de arrastar."""
+class PaginaDasFiguras(QWidget):
+    """A aba das figuras do projeto no painel de inserir: o título com o + e a lista, ou o aviso de que não há nenhuma."""
 
-    def __init__(self, parent: QWidget | None = None):
-        super().__init__(parent)
-        self.setItemDelegate(DelegadoDaArvore(self))
-        self.setMouseTracking(True)
-        self.setDragEnabled(True)
-        self.setDragDropMode(QListWidget.DragDropMode.DragOnly)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setTextElideMode(Qt.TextElideMode.ElideRight)
+    def __init__(self, titulo: QWidget, lista: ListaDeFiguras, vazio: QWidget):
+        super().__init__()
+        self.lista = lista
+        coluna = QVBoxLayout(self)
+        coluna.setContentsMargins(0, 0, 0, 0)
+        coluna.setSpacing(0)
+        for w in (titulo, vazio):
+            coluna.addWidget(w)
+        coluna.addWidget(lista, 1)
+        coluna.addStretch(0)
 
-    def encher(self, projeto: Projeto | None) -> None:
-        self.clear()
-        for vista in projeto.vistas if projeto is not None else ():
-            item = QListWidgetItem(vista.nome)
-            item.setData(Qt.ItemDataRole.UserRole, vista.id)
-            item.setData(PAPEL_TIPO, "vista")
-            item.setData(PAPEL_OBJETO, vista)
-            item.setData(PAPEL_ALCA, True)
-            item.setToolTip(
-                self.tr("Arraste até a página: numa célula vazia vira um painel; num painel, troca a vista dele")
-            )
-            self.addItem(item)
-
-    def mimeTypes(self) -> list[str]:
-        return [MIME_DA_VISTA]
-
-    def mimeData(self, itens):
-        return dados_da_vista(itens[0].data(Qt.ItemDataRole.UserRole)) if itens else None
-
-    def supportedDropActions(self) -> Qt.DropAction:
-        return Qt.DropAction.CopyAction
+    def filtrar(self, busca: str) -> None:
+        palavras = normalizar(busca).split()
+        for k in range(self.lista.count()):
+            item = self.lista.item(k)
+            item.setHidden(not all(p in normalizar(item.text()) for p in palavras))
 
 
 class AreaDeFiguras(QWidget):
@@ -260,6 +264,7 @@ class AreaDeFiguras(QWidget):
         self.analise, self.tarefas, self.materializacoes = analise, tarefas, materializacoes
         self.vista_ativa, self.dialogos_de = vista_ativa, dialogos_de
         self._pasta_da_exportacao: Path | None = None
+        self._miniaturas_das_vistas: dict[str, QIcon] = {}  # a do último painel desenhado com cada vista
         # None só até a janela trocar o projeto, ainda na montagem: daí em diante há sempre um.
         self.projeto: Projeto = None  # pyright: ignore[reportAttributeAccessIssue]
         self.dados: DadosDoProjeto | None = None
@@ -335,35 +340,30 @@ class AreaDeFiguras(QWidget):
         self.lista.currentRowChanged.connect(self._lista_mudou)
         self.lista.figuraMovida.connect(self.mover_figura)
         self._miniaturas: dict[str, QIcon] = {}  # a da última página desenhada de cada figura
-        coluna = QVBoxLayout(lateral)
-        coluna.setContentsMargins(0, 0, 0, 0)
-        coluna.setSpacing(0)
-        coluna.addWidget(titulo)
-        coluna.addWidget(self.lista, 1)
         # Sem figura, o estado vazio no lugar da lista, só com a altura dele (VIS-04: sem a metade vazia).
         self.sem_figuras = EstadoVazio(
             self.tr("Nenhuma figura"),
-            self.tr("O + cria uma com a vista aberta na Análise; a seta dele, de um modelo ou de uma receita."),
+            self.tr("O + cria uma com a vista aberta na Análise; a aba Modelos, a partir de uma página pronta."),
             icone_nome="pagina",
             compacto=True,
         )
         self.sem_figuras.setObjectName("sem_figuras")
-        coluna.addWidget(self.sem_figuras)
-        # As vistas do projeto, que se arrastam até a página (uma célula vazia, ou o painel que troca de vista).
-        coluna.addWidget(TituloDoPainel(self.tr("Vistas (arraste até a página)")))
-        self.lista_de_vistas = ListaDeVistas()
-        self.lista_de_vistas.setObjectName("vistas_para_a_figura")
-        self.lista_de_vistas.setAccessibleName(self.tr("Vistas"))
-        coluna.addWidget(self.lista_de_vistas, 1)
-        self.sem_vistas = EstadoVazio(
-            self.tr("Nenhuma vista"),
-            self.tr("As vistas da Análise aparecem aqui, para arrastar até a página."),
-            icone_nome="onda",
-            compacto=True,
+        # O painel de inserir em cima (FIG-06) e as camadas da página embaixo, com a divisão que se arrasta.
+        self.inserir = PainelDeInserir(
+            PaginaDasFiguras(titulo, self.lista, self.sem_figuras), tarefas, miniatura_da_pagina
         )
-        self.sem_vistas.setObjectName("sem_vistas")
-        coluna.addWidget(self.sem_vistas, 1)
-        self._coluna_da_lateral = coluna
+        self.camadas = PainelDeCamadas()
+        self.divisao = QSplitter(Qt.Orientation.Vertical)
+        self.divisao.setObjectName("divisao_da_lateral")
+        self.divisao.setChildrenCollapsible(False)
+        self.divisao.addWidget(self.inserir)
+        self.divisao.addWidget(self.camadas)
+        self.divisao.setStretchFactor(0, 3)
+        self.divisao.setStretchFactor(1, 2)
+        self.divisao.setSizes([360, 240])
+        coluna = QVBoxLayout(lateral)
+        coluna.setContentsMargins(0, 0, 0, 0)
+        coluna.addWidget(self.divisao)
 
         # O centro e a direita
         self.pagina = PaginaDaFigura(self)
@@ -382,6 +382,12 @@ class AreaDeFiguras(QWidget):
         folha.previaPedida.connect(self._previa_da_mao)
         folha.selecaoMudou.connect(self._selecao_mudou)
         self.itens = EditorDeItens(self)
+        folha.formaSolta.connect(lambda id_, onde: self.itens.por_a_forma(pronta(id_), onde))
+        folha.imagensSoltas.connect(self._soltaram_imagens)
+        folha.ferramentaMudou.connect(self._ferramenta_mudou)
+        self.ferramentas = BarraDeFerramentas(self.itens, self.pagina)
+        self.pagina.lugar_das_ferramentas.addWidget(self.ferramentas, 0, Qt.AlignmentFlag.AlignHCenter)
+        self._ligar_a_lateral()
         self.pagina.lupaPedida.connect(self.lupa)
         self.pagina.automaticoPedido.connect(self.limites_automaticos)
         self.pagina.novaFiguraPedida.connect(lambda: self.nova_figura())
@@ -407,6 +413,15 @@ class AreaDeFiguras(QWidget):
         self._dpi_da_previa = 96.0
         self.propriedades = PropriedadesDaFigura(self)
         self.propriedades.setFixedWidth(LARGURA_DAS_PROPRIEDADES)
+        self.propriedades.paginaPedida.connect(self._escolher_a_pagina)
+        self.propriedades.imagemDeFundoPedida.connect(self._por_a_imagem_de_fundo)
+        self.propriedades.objeto.itens = self.propriedades.objeto.arranjo.itens = self.itens
+        self.propriedades.arranjo.itens = self.itens
+        self.propriedades.lugar.valorMudou.connect(
+            lambda n, v: self.itens.quadro(self.tr("Mudar o painel de lugar"), True, id_=self.painel_id or "", **{n: v})
+        )
+        folha.paginaClicada.connect(lambda: self.propriedades.abrir_aba("figura"))
+        folha.itemClicado.connect(lambda _id: self.propriedades.mostrar_o_escolhido())
         self.propriedades.mudar.connect(self._mudar)
         self.propriedades.congelarPedido.connect(self.congelar)
         self.propriedades.acrescentarPedido.connect(self.acrescentar_painel)
@@ -446,6 +461,15 @@ class AreaDeFiguras(QWidget):
         self.addAction(self.acao_opcoes)
         self.pagina.botao_exportar.setToolTip(self.acao_exportar.toolTip())
         self.pagina.botao_exportar.clicked.connect(lambda: self.exportar_de_novo())
+        saidas = QMenu(self.pagina.botao_exportar)
+        saidas.setObjectName("menu_de_exportar")
+        saidas.addAction(self.acao_opcoes)
+        saidas.addSeparator()
+        saidas.addAction(self.tr("Copiar como imagem"), lambda: self.copiar())
+        saidas.addAction(self.tr("Exportar todas as figuras…"), lambda: self.exportar_todas())
+        saidas.addAction(self.tr("Pacote reproduzível…"), self.exportacao.empacotar.click)
+        self.pagina.botao_exportar.setMenu(saidas)
+        self.pagina.botao_exportar.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         self.pagina.alca_do_arrasto.setToolTip(
             self.tr(
                 "Arraste para fora do aplicativo (o gerenciador de arquivos, o "
@@ -482,6 +506,111 @@ class AreaDeFiguras(QWidget):
         analise.exibicaoMudou.connect(self._vista_mudou)
         materializacoes.mudou.connect(self._materializacao_mudou)
 
+    def _ligar_a_lateral(self) -> None:
+        inserir, itens, lista = self.inserir, self.itens, self.camadas.lista
+        inserir.formas.formaEscolhida.connect(lambda f: itens.usar_a_forma(f))
+        inserir.formas.formaPosta.connect(lambda f: itens.por_a_forma(f))
+        inserir.vistas.vistaPosta.connect(self.por_a_vista)
+        inserir.imagens.imagemPosta.connect(lambda c: itens.por_uma_imagem(c))
+        inserir.imagens.abrirPedido.connect(lambda: itens.pedir_uma_imagem())
+        inserir.modelos.paginaPedida.connect(lambda m: self.nova_figura(m))
+        inserir.modelos.modeloPedido.connect(lambda n: self.nova_do_modelo(n))
+        inserir.modelos.receitaPedida.connect(
+            lambda r: self.receita_das_vistas() if r == "vistas" else self.receita_tempo_e_espectro()
+        )
+        inserir.abaMudou.connect(self._encher_a_aba)
+        lista.escolheu.connect(self._escolheram_camadas)
+        lista.mudouAOrdem.connect(itens.levar_na_ordem)
+        lista.olhoClicado.connect(lambda i: itens.esconder([i]))
+        lista.cadeadoClicado.connect(lambda i: itens.travar([i]))
+        lista.renomeou.connect(itens.renomear)
+        lista.menuPedido.connect(lambda onde: itens.abrir_o_menu(onde) if self.pagina.folha.selecao else None)
+        self.camadas.ordemPedida.connect(itens.na_ordem)
+
+    def _encher_a_aba(self, chave: str) -> None:
+        """O que só se procura com a aba à vista: os arquivos das imagens e os modelos salvos."""
+        if chave == "imagens":
+            figuras = self.projeto.figuras if self.projeto is not None else ()
+            usadas = [o.arquivo for f in figuras for o in f.objetos if o.arquivo]
+            usadas += [p.imagem for f in figuras for p in f.paineis if p.imagem]
+            self.inserir.imagens.mostrar(usadas)
+        elif chave == "modelos":
+            self.inserir.modelos.mostrar(self.modelos_de_figura())
+
+    def _soltaram_imagens(self, caminhos: list[str], onde: tuple[float, float]) -> None:
+        for k, caminho in enumerate(caminhos):  # várias de uma vez: uma ao lado da outra, em escada
+            self.itens.por_uma_imagem(Path(caminho), (onde[0] + 8.0 * k, onde[1] + 8.0 * k))
+
+    def _ferramenta_mudou(self, ferramenta) -> None:
+        if ferramenta is None:
+            self.inserir.formas.soltar()
+
+    def _escolheram_camadas(self, ids: list[str]) -> None:
+        """A escolha feita na lista: na página livre, os painéis também são da mão; na grade, um é o das propriedades."""
+        figura = self.figura
+        if figura is None:
+            return
+        paineis = {p.id for p in figura.paineis}
+        if not figura.livre and (na_grade := [i for i in ids if i in paineis]):
+            self.escolher_painel(na_grade[-1])
+            self.propriedades.abrir_aba("painel")
+            ids = [i for i in ids if i not in paineis]
+        self.pagina.folha.mao.escolher(ids)
+
+    def _mostrar_as_camadas(self) -> None:
+        figura = self.figura
+        self.camadas.setVisible(figura is not None)
+        if figura is None:
+            return
+        self.camadas.mostrar(camadas(figura, self._nome_do_painel, self._icone_do_painel), self._camadas_escolhidas())
+
+    def _camadas_escolhidas(self) -> list[str]:
+        """As da mão ou, na grade, o painel das propriedades."""
+        figura, selecao = self.figura, self.pagina.folha.selecao
+        if selecao or figura is None or figura.livre or self.painel_id is None:
+            return selecao
+        return [self.painel_id]
+
+    def _vista_do_painel(self, painel) -> tuple[str, str]:
+        """O nome e o tipo da vista de um painel (da congelada, a cópia dela)."""
+        if painel.congelado is not None:
+            return painel.congelado.nome, painel.congelado.tipo
+        vista = next((v for v in self.projeto.vistas if v.id == painel.vista), None)
+        return (vista.nome, vista.tipo) if vista is not None else ("", "")
+
+    def _nome_do_painel(self, painel) -> str:
+        """ "(a) Tensão e corrente"."""
+        rotulo = self._aberta.rotulos()[painel.id]
+        nome = painel.titulo or self._vista_do_painel(painel)[0]
+        if not nome:
+            nome = self.tr("Imagem") if painel.imagem else self.tr("Painel vazio")
+        return f"{rotulo} {nome}".strip()
+
+    def _icone_do_painel(self, painel) -> str:
+        return "imagem" if painel.imagem else tipos_de_vista.ICONES.get(self._vista_do_painel(painel)[1], "onda")
+
+    def por_a_vista(self, id_da_vista: str) -> None:
+        """O duplo clique numa vista: num painel vazio da figura ou num painel novo dela; sem figura, uma figura nova."""
+        figura = self.figura
+        vazio = next((p for p in figura.paineis if p.vazio), None) if figura is not None else None
+        if figura is None or figura.livre:
+            self.soltar_vista(id_da_vista, 0.5, 0.5)
+        elif vazio is not None:
+            self._mudar(
+                fig.trocar_painel(figura, replace(vazio, vista=id_da_vista)), self.tr("Pôr a vista na figura"), False
+            )
+        else:
+            novo = novo_id()
+            try:
+                nova = fig.acrescentar_painel(figura, novo)
+                painel = next(p for p in nova.paineis if p.id == novo)
+                nova = fig.trocar_painel(nova, replace(painel, vista=id_da_vista))
+            except fig.FiguraInvalida as erro:
+                Toast.mostrar(self.window(), str(erro), "aviso")
+                return
+            self.painel_id = novo
+            self._mudar(nova, self.tr("Pôr a vista na figura"), False)
+
     def _tema_mudou(self, tema) -> None:
         if isValid(self):
             ids = {m.id for m in fig.MODELOS}
@@ -508,7 +637,7 @@ class AreaDeFiguras(QWidget):
             self._ouvir_a_fonte(fonte)
         self.figura_id = projeto.figuras[0].id if projeto.figuras else None
         self.painel_id = None
-        self.lista_de_vistas.encher(projeto)
+        self._encher_as_vistas()
         self._figuras_mudaram()
 
     def _ligacoes(self, projeto: Projeto):
@@ -582,16 +711,16 @@ class AreaDeFiguras(QWidget):
         self._mostrar()
 
     def _mostrar_os_vazios(self) -> None:
-        """Cada lista vazia dá lugar ao estado vazio dela; a de figuras vazia não ocupa a metade da lateral."""
-        com_figuras, com_vistas = self.lista.count() > 0, self.lista_de_vistas.count() > 0
-        self.lista.setVisible(com_figuras)
-        self.sem_figuras.setVisible(not com_figuras)
-        self.lista_de_vistas.setVisible(com_vistas)
-        self.sem_vistas.setVisible(not com_vistas)
+        """A lista de figuras vazia dá lugar ao estado vazio dela."""
+        self.lista.setVisible(self.lista.count() > 0)
+        self.sem_figuras.setVisible(not self.lista.count())
+
+    def _encher_as_vistas(self) -> None:
+        """As vistas que viram painel, com a miniatura do último desenho de cada uma (ou o ícone do tipo)."""
+        self.inserir.vistas.mostrar(self._vistas_de_dados(), self._miniaturas_das_vistas)
 
     def _vistas_mudaram(self, *_a) -> None:
-        self.lista_de_vistas.encher(self.projeto)
-        self._mostrar_os_vazios()
+        self._encher_as_vistas()
         self._dados_velhos = True
         self._mostrar()
 
@@ -639,6 +768,10 @@ class AreaDeFiguras(QWidget):
         self.pagina.escolher(self.painel_id)
         self.pagina.folha.figura = figura
         self._mostrar_o_vazio()
+        self._mostrar_as_camadas()
+        self._mostrar_os_itens()
+        if self.inserir.aba == "imagens":
+            self._encher_a_aba("imagens")
         self.resumoMudou.emit(self.resumo())
         self.pedir_desenho()
 
@@ -677,6 +810,7 @@ class AreaDeFiguras(QWidget):
             self.painel_id = id_
             self.propriedades.mostrar(self.figura, id_, [(v.id, v.nome, v.tipo) for v in self._vistas_de_dados()])
             self.pagina.escolher(id_)
+            self.camadas.escolher(self._camadas_escolhidas())
 
     def _lista_mudou(self, linha: int) -> None:
         item = self.lista.item(linha)
@@ -994,6 +1128,24 @@ class AreaDeFiguras(QWidget):
         figura = self.figura
         if figura is not None and len(ids) == 1 and any(p.id == ids[0] for p in figura.paineis):
             self.escolher_painel(ids[0])
+        self.camadas.escolher(self._camadas_escolhidas())
+        self._mostrar_os_itens()
+        self.propriedades.mostrar_o_escolhido()
+
+    def _mostrar_os_itens(self) -> None:
+        """As propriedades dos itens da mão, com a caixa que eles têm agora."""
+        mao = self.pagina.folha.mao
+        self.propriedades.mostrar_os_itens(mao.itens(), mao.caixa_da_selecao())
+
+    def _escolher_a_pagina(self) -> None:
+        self.pagina.folha.mao.escolher([])
+        self.pagina.folha.escolher_elemento(None)
+        self.propriedades.abrir_aba("figura")
+
+    def _por_a_imagem_de_fundo(self) -> None:
+        caminho, figura = self.pedir_o_arquivo_da_imagem(), self.figura
+        if caminho is not None and figura is not None:
+            self._mudar(figura.com(imagem_de_fundo=str(caminho)), self.tr("Pôr uma imagem de fundo"), False)
 
     def _previa_da_mao(self, figura: Figura | None) -> None:
         """O gesto em curso muda o desenho de um item: a prévia acompanha, sempre com o último pedido."""
@@ -1824,6 +1976,19 @@ class AreaDeFiguras(QWidget):
         imagem = self.pagina.folha.imagem
         if self.figura is not None and imagem is not None:
             self._por_a_miniatura(self.figura.id, imagem)
+
+        pronta = self.pagina.folha.pronta
+        if self.figura is not None and pronta is not None:
+            self._por_as_miniaturas_das_vistas(self.figura, pronta)
+
+    def _por_as_miniaturas_das_vistas(self, figura: Figura, pronta: PaginaPronta) -> None:
+        razao, lista = self.devicePixelRatioF(), self.inserir.vistas.lista
+        for painel in figura.paineis:
+            camada = pronta.camadas.get(painel.id)
+            if painel.vista and painel.congelado is None and camada is not None and not camada.imagem.isNull():
+                icone = miniatura_do_painel(camada.imagem, lista.iconSize(), razao)
+                self._miniaturas_das_vistas[painel.vista] = icone
+                lista.por_o_icone(painel.vista, icone)
 
     def _por_a_miniatura(self, id_da_figura: str, imagem: QImage) -> None:
         icone = miniatura_da_imagem(imagem, razao=self.devicePixelRatioF())

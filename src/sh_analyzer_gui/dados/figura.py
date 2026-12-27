@@ -803,9 +803,28 @@ def _letra(n: int) -> str:
     return texto
 
 
+MARGEM_DO_PRIMEIRO_PAINEL = 0.11
+"""Onde começa o painel de uma página livre nova, em fração da largura: os números e o nome do eixo cabem antes dele."""
+PROPORCAO_DO_PRIMEIRO_PAINEL = 0.42
+
+
 def nova(id: str, nome: str, id_do_modelo: str = "ieee_1", vista: str | None = None, id_do_painel: str = "") -> Figura:
-    """Uma figura de um painel só, ligado a ``vista`` (o "uma vista vira figura com um clique")."""
-    return Figura(id, nome, id_do_modelo, paineis=(Painel(id_do_painel or f"{id}-1", vista=vista),))
+    """Uma figura de um painel só, ligado a ``vista`` (o "uma vista vira figura com um clique"). As páginas livres (as folhas,
+    o banner) nascem na composição livre: com o painel no alto, na largura das margens, ou em branco, sem ``vista``."""
+    pagina, id_do_painel = modelo(id_do_modelo), id_do_painel or f"{id}-1"
+    if not pagina.livre:
+        return Figura(id, nome, id_do_modelo, paineis=(Painel(id_do_painel, vista=vista),))
+    if vista is None:
+        return Figura(id, nome, id_do_modelo, livre=True, paineis=())
+    x, largura = MARGEM_DO_PRIMEIRO_PAINEL, 0.95 - MARGEM_DO_PRIMEIRO_PAINEL
+    altura = round(largura * pagina.largura_mm * PROPORCAO_DO_PRIMEIRO_PAINEL / pagina.altura_mm, 4)
+    return Figura(
+        id,
+        nome,
+        id_do_modelo,
+        livre=True,
+        paineis=(Painel(id_do_painel, vista=vista, caixa=(x, 0.1, largura, altura)),),
+    )
 
 
 # ------------------------------------------------------------------ as edições (a área Figuras)
@@ -818,9 +837,11 @@ def acrescentar_painel(f: Figura, id_do_painel: str, vista: str | None = None) -
     livre = next(((i, j) for i in range(f.linhas) for j in range(f.colunas) if (i, j) not in ocupadas), None)
     if livre is not None:
         return replace(f, paineis=f.paineis + (Painel(id_do_painel, livre[0], livre[1], vista=vista),))
+    if f.livre and f.linhas >= GRADE_MAXIMA > f.colunas:  # na composição livre a célula não aparece: outra coluna
+        return replace(f, colunas=f.colunas + 1, paineis=f.paineis + (Painel(id_do_painel, 0, f.colunas, vista=vista),))
     if f.linhas >= GRADE_MAXIMA:
         raise FiguraInvalida(f"a grade da figura {f.nome!r} já tem {GRADE_MAXIMA} linhas")
-    altura = min(f.altura_mm * (f.linhas + 1) / f.linhas, f.altura_maxima_mm)
+    altura = f.altura_mm if f.livre else min(f.altura_mm * (f.linhas + 1) / f.linhas, f.altura_maxima_mm)
     return replace(
         f,
         linhas=f.linhas + 1,

@@ -87,23 +87,26 @@ def test_o_painel_do_projeto_nao_encolhe_nem_muda_com_o_tema(janela, qtbot):
 
 
 def test_as_figuras_sem_lista_crua_nem_metade_vazia(janela, qtbot):
-    """VIS-04: as vistas na lateral das Figuras com o delegado da árvore (o ícone do tipo e a alça de arrastar); sem
-    figura, o estado vazio no lugar da lista, e sem vista, o dele."""
-    from sh_analyzer_gui.areas.analise.arvore import PAPEL_ALCA, PAPEL_TIPO, DelegadoDaArvore
+    """VIS-04 e FIG-06: sem figura e sem vista, o estado vazio no lugar das listas; as vistas do projeto entram no painel de
+    inserir com o ícone do tipo (ou a miniatura, depois de desenhadas) e se arrastam."""
+    from sh_analyzer_gui.componentes.arrastar_vista import vista_dos_dados
     from sh_analyzer_gui.janela import AREA_FIGURAS
 
     janela.mostrar_area(AREA_FIGURAS)
     figuras = janela.figuras
-    assert isinstance(figuras.lista_de_vistas.itemDelegate(), DelegadoDaArvore)
-    assert figuras.sem_figuras.isVisible() and not figuras.lista.isVisible()
-    assert figuras.sem_vistas.isVisible() and not figuras.lista_de_vistas.isVisible()
+    figuras.inserir.abrir("figuras")
+    assert figuras.sem_figuras.isVisible() and not figuras.lista.isVisible() and not figuras.camadas.isVisible()
+    vistas = figuras.inserir.vistas
+    figuras.inserir.abrir("vistas")
+    assert vistas.vazio.isVisible() and vistas.lista.count() == 0
     fonte = _exemplo(janela, qtbot)
     janela.area.plotar_canal(fonte, fonte.canais[0].numero)
-    qtbot.waitUntil(lambda: figuras.lista_de_vistas.count() > 0, timeout=5000)
-    item = figuras.lista_de_vistas.item(0)
-    assert item.data(PAPEL_TIPO) == "vista" and item.data(PAPEL_ALCA)
-    assert not figuras.lista_de_vistas.isHidden() and figuras.sem_vistas.isHidden()
-    figuras.lista_de_vistas.grab()
+    qtbot.waitUntil(lambda: vistas.lista.count() > 0, timeout=5000)
+    item = vistas.lista.item(0)
+    assert item.text() == janela.projeto.vistas[0].nome and not item.icon().isNull()
+    assert vista_dos_dados(vistas.lista.mimeData([item])) == janela.projeto.vistas[0].id
+    assert vistas.vazio.isHidden()
+    vistas.lista.grab()
 
 
 def test_o_painel_de_baixo_comeca_recolhido_e_abre_na_primeira_medida(janela, qtbot):

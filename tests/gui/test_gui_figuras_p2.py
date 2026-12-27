@@ -150,8 +150,8 @@ def test_arrastar_a_vista_e_os_paineis_na_pagina(janela, qtbot, tmp_path):  # no
     folha, pilha = area.pagina.folha, janela.projeto.pilha
     janela.projeto.pilha.push(AdicionarVista(janela.projeto, Vista("Outra")))
     outra = janela.projeto.vistas[-1]
-    assert "Outra" in [area.lista_de_vistas.item(i).text() for i in range(area.lista_de_vistas.count())]
-    assert vista_dos_dados(area.lista_de_vistas.mimeData([area.lista_de_vistas.item(1)])) == outra.id
+    assert "Outra" in [area.inserir.vistas.lista.item(i).text() for i in range(area.inserir.vistas.lista.count())]
+    assert vista_dos_dados(area.inserir.vistas.lista.mimeData([area.inserir.vistas.lista.item(1)])) == outra.id
     arvore = janela.painel_projeto.modelo
     indice = arvore.indice_da_vista(outra)
     assert arvore.flags(indice) & Qt.ItemFlag.ItemIsDragEnabled
