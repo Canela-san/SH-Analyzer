@@ -40,7 +40,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
@@ -78,7 +78,7 @@ FOTOS_DO_MANUAL = {
     "metricas": "analise-metricas",
     "instrumento": "analise-instrumento",
     "perfis": "analise-sonda",
-    "figuras": "figuras",
+    "figuras": "manual-estudio",
     "aquisicao": "aquisicao-visao-geral",
 }
 """As fotos do manual (``manual/montar.py`` as põe no alto da página): a seção do guia e a cena do fotógrafo."""
@@ -274,19 +274,22 @@ class Fotografo:
 
     def _na_figura(self, aba: str, escolher: bool = False) -> None:
         """A área Figuras com a página desenhada (e não a folha em branco) na ``aba`` das propriedades; ``escolher``: com o
-        nome do eixo do x escolhido na página, que mostra as edições dele."""
+        nome do eixo do x escolhido na página, e a barra das edições dele ao lado."""
         from sh_analyzer_gui.janela import AREA_FIGURAS
 
         self.janela.mostrar_area(AREA_FIGURAS)
         area = self.janela.figuras
-        prazo = time.monotonic() + self.ESPERA_S
+        self._pagina_desenhada()
+        folha = area.pagina.folha
+        folha.escolher_elemento(next((e for e in folha.elementos if e.tipo == "nome_x"), None) if escolher else None)
+        area.propriedades.abrir_aba(aba)
+
+    def _pagina_desenhada(self) -> None:
+        area, prazo = self.janela.figuras, time.monotonic() + self.ESPERA_S
         while area.pagina.folha.imagem is None or area.espera.isActive() or area._desenhando is not None:
             self.assentar(1)
             if time.monotonic() > prazo:
                 raise TimeoutError("a página da figura não foi desenhada")
-        folha = area.pagina.folha
-        folha.escolher_elemento(next((e for e in folha.elementos if e.tipo == "nome_x"), None) if escolher else None)
-        area.propriedades.abrir_aba(aba)
 
     def cenas(self) -> Iterator[tuple[str, Callable[[], object]]]:
         from sh_analyzer_gui.areas.aquisicao.lateral import SECOES
@@ -305,7 +308,7 @@ class Fotografo:
         yield "figuras", lambda: self._na_figura("figura")
         for aba in ("painel", "elemento", "exportar"):
             yield f"figuras-{aba}", lambda a=aba: self._na_figura(a)
-        yield "figuras-escolhido", lambda: self._na_figura("elemento", escolher=True)
+        yield "figuras-escolhido", lambda: self._na_figura("painel", escolher=True)
         for secao, _titulo, _icone in SECOES:
             yield f"aquisicao-{secao.replace('_', '-')}", lambda s=secao: da_aquisicao(s)
 
@@ -426,6 +429,7 @@ class FotografoDoManual(Fotografo):
         yield from super().cenas()
         yield "manual-aparencia", self._a_aparencia
         yield "manual-ima", self._o_ima
+        yield "manual-estudio", self._o_estudio
 
     def _painel_de_baixo(self, aberto: bool) -> None:
         """Abre ou recolhe o painel de baixo na hora (deslizando, a foto sairia no meio do caminho), como quem o escolheu:
@@ -475,6 +479,55 @@ class FotografoDoManual(Fotografo):
             selecao.limpar()
             j.projeto.pilha.setIndex(passo)
             ao_trecho_de_antes()
+
+        return desfazer
+
+    def _o_estudio(self) -> Callable[[], None]:
+        """Uma folha A4 montada com objetos, e a curva escolhida, com a barra dela ao lado. Devolve como desfazer."""
+        from PySide6.QtCore import QEvent, QPointF, Qt
+        from PySide6.QtGui import QMouseEvent
+        from sh_analyzer_gui.dados.objetos_da_pagina import Objeto, Trecho, novo
+        from sh_analyzer_gui.janela import AREA_FIGURAS
+
+        def texto(id_: str, x: float, y: float, escrito: str, tamanho: float, largura: float, **campos) -> Objeto:
+            return novo("texto", id_, x, y, trechos=(Trecho(escrito),), tamanho_pt=tamanho, largura=largura, **campos)
+
+        j, area = self.janela, self.janela.figuras
+        passo, de_antes = j.projeto.pilha.index(), area.figura_id
+        j.area.ativar_vista(self.vistas["tempo"])
+        j.mostrar_area(AREA_FIGURAS)
+        area.inserir.abrir("formas")
+        figura = area.nova_figura("a4")
+        a, b = figura.paineis
+        balao = {"trechos": (Trecho("Pico da tensão"),), "alvo": (97.8, 54.0), "tamanho_pt": 11.0}
+        objetos = (
+            novo("retangulo", "faixa", 0.0, 0.0, largura=210.0, altura=38.0, fundo="#12304a", espessura_pt=0.0),
+            texto("titulo", 16.0, 8.0, "Supra-harmônicos na rede de 60 Hz", 24.0, 178.0, cor_do_texto="#ffffff", negrito=True),
+            texto("sub", 16.0, 23.0, "A tensão da captura de exemplo e o espectro dela", 13.0, 178.0, cor_do_texto="#cfe3f2"),
+            novo("balao", "nota", 110.0, 67.0, largura=33.0, altura=9.0, fundo="#fff4d6", **balao),
+            novo("retangulo", "caixa", 16.0, 247.0, largura=140.0, altura=24.0, fundo="#eef4f9", espessura_pt=0.0, raio_mm=3.0),
+            texto("resumo", 22.0, 252.0, "Três ciclos mostram a forma de onda. O espectro separa a rede da emissão do conversor.", 13.0, 128.0),
+            novo("qr", "qr", 164.0, 244.0, largura=30.0, trechos=(Trecho("https://canela-san.github.io/SH-Analyzer/"),)),
+        )  # fmt: skip
+        caixas = {a.id: (0.13, 0.17, 0.81, 0.24), b.id: (0.13, 0.5, 0.81, 0.25)}
+        paineis = tuple(replace(p, caixa=caixas[p.id]) for p in figura.paineis)
+        area._mudar(figura.com(paineis=paineis, objetos=objetos), "", False)
+        self._pagina_desenhada()
+        folha = area.pagina.folha
+        curva = next(e for e in folha.elementos if e.tipo == "curva" and e.painel == a.id)
+        x, y = curva.pontos[int(len(curva.pontos) * 0.92)]
+        onde, botao = QPointF(float(x), float(y)) * folha._fator(), Qt.MouseButton.LeftButton
+        for tipo in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+            aperto = QMouseEvent(tipo, onde, folha.mapToGlobal(onde), botao, botao, Qt.KeyboardModifier.NoModifier)
+            folha.event(aperto)
+        self.assentar()
+
+        def desfazer() -> None:
+            folha.mao.escolher([])
+            folha.escolher_elemento(None)
+            j.projeto.pilha.setIndex(passo)
+            if de_antes is not None:
+                area.escolher_figura(de_antes)
 
         return desfazer
 

@@ -21,19 +21,19 @@ Para conferir o que baixou, as somas SHA-256 de cada arquivo estão no `SHA256SU
 
 ## O que há de novo
 
-A v1.4.9 é a dos gráficos: o ímã que acha os zeros e os picos da onda, a aparência de cada traço e oito telas de carregamento novas:
+A v1.5.0 é a do estúdio: a área Figuras foi refeita, e agora um artigo, um slide, um pôster ou um banner se monta com o mouse, na própria página:
 
-- **o ímã (F3):** os cursores e os desenhos se prendem nos zeros e nos picos da fundamental, e não nos cruzamentos da ondulação do chaveamento. Um ciclo medido assim no exemplo erra menos de 1 mHz: a olho, errava 0,34 Hz. No rodapé se escolhe o que ele pega (os ângulos da onda, as amostras, os picos do espectro, as pontas e os centros dos outros desenhos...), e o Ctrl o inverte durante um gesto;
-- **os passos de ângulo (F10):** as linhas e as setas param de 15 em 15 graus, ou no passo que você quiser, com o ângulo ao lado do mouse; e os retângulos, as elipses, os textos e os marcadores agora giram;
-- **C1 e C2 em N ciclos:** a setinha dos cursores os põe em 1, 2, 5, 10 ou 12 ciclos inteiros da rede, e as Medidas dão a frequência com a incerteza e a fase entre os traços;
-- **a aparência de cada traço:** a espessura, o tracejado, a opacidade, os marcadores, os degraus, as hastes, a área até o zero, a envoltória, outra cor acima de um limite, o contorno e o nome na ponta da curva. As figuras, os pacotes de publicação e o PGFPlots saem iguais à tela;
-- **a barra na curva:** um clique num traço abre, ao lado dele, o mais usado: a cor, a espessura, o traço, o desenho e a opacidade;
-- **mais cores:** três paletas (uma segura para o daltonismo), as recentes, o código e um conta-gotas;
-- **a captura inteira sem a falsa modulação:** de longe, uma senoide constante parecia subir e descer. Agora uma faixa clara atrás do traço mostra o mínimo e o máximo do ciclo inteiro;
-- **a cor certa nas telas com escala:** a 150 % e a 200 %, os traços da Análise saíam com metade da cor, e os pontos das amostras, pequenos demais;
-- **mais fluido em tela 4K:** arrastar a captura inteira, com dois traços a 200 %, passou de 20 para menos de 16 ms por quadro;
-- **onze telas de carregamento:** Fasores, Cascata, Relevo, PWM, Trifásica, Fósforo, Harmônicos e Trilhas se juntam às três de antes. Nas Configurações, cada miniatura se move sob o mouse, e a Aleatória sorteia só entre as marcadas.
+- **a página se move com a mão:** arraste um texto, uma forma ou, na página livre, um gráfico, e ele anda na hora, a ~3 ms por quadro numa folha com 30 objetos. As alças esticam e giram, e soltar é um passo do Ctrl+Z;
+- **catorze tipos de objeto:** texto, equação, linha, seta, linha quebrada, retângulo, elipse, polígono, chave, balão, número de chamada, imagem, legenda e código QR, com sombra, degradê, cantos redondos e transparência;
+- **o painel de inserir:** as vistas, as formas, os modelos e as imagens à esquerda, com a busca. Arraste até a página, ou clique e desenhe nela. As ferramentas também têm letras: T texto, S seta, R retângulo...;
+- **um clique, as edições certas:** clique numa curva, num eixo, na legenda, num texto ou numa imagem, e uma barra ao lado mostra só o que muda aquilo: a cor da curva, o preenchimento embaixo dela, a escala log, a ordem da legenda;
+- **alinhar sem régua:** as guias aparecem quando uma borda ou o meio se alinha com outro objeto, e quando os vãos ficam iguais. Com vários escolhidos, a barra alinha, distribui e iguala. As guias valem também ao arrastar um desenho na Análise;
+- **a página de qualquer tamanho:** em mm, cm, polegadas ou pixels, com folhas de A4 a A0, um banner de 90 × 120 cm, a cor ou a imagem do fundo, as margens e a sangria para a gráfica;
+- **as camadas:** uma lista para mudar a ordem, esconder, travar e dar nome a cada item, com grupos e copiar e colar entre as figuras;
+- **a figura nova já publicável:** o + traz três ciclos da rede e o espectro de Welch, com os títulos e as unidades;
+- **a tela igual ao arquivo:** o desenho na página e o PDF, o SVG ou o PNG saem do mesmo lugar, e um teste compara os dois;
+- **os projetos antigos abrem iguais:** só o projeto que usa a página livre ou os objetos novos passa a um formato que a v1.4.9 não abre.
 
-Os projetos continuam no formato 9, o da v1.0.
+Os projetos antigos abrem iguais. O que usa a página livre ou os objetos novos é gravado no formato 10, que só a v1.5.0 em diante abre; os outros continuam no formato 9.
 
 O SH-Analyzer é distribuído sob a **PolyForm Noncommercial 1.0.0**.

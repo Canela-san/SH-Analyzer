@@ -217,7 +217,7 @@ PGFPlots output look the same as the screen.
 
 **A click on the curve** opens a small bar next to it: the color, the width, the line style, the drawing and the opacity. Its
 last button leads to the inspector, where everything is. Zooming, Esc and a click elsewhere close it. If you do not want it,
-turn off **Bar when clicking a curve** in Settings → Appearance.
+turn off **Bar next to what was clicked** in Settings → Appearance.
 
 **In the inspector**, with the trace selected:
 
@@ -297,6 +297,8 @@ notebook a reference to the point, to the stretch between the cursors, to the vi
 
 **On the points of the wave:** the magnet button, on the annotation bar, is the same as the one in the footer (F3). With it, the
 arrow tip, the marker and the corners snap to the zeros, the peaks and the other drawings ([The magnet and the angles](#ima)).
+When you drag a drawing, the **guides** show up when its edge or middle lines up with another one, and when the gaps between
+three become equal; Ctrl releases it from them.
 
 **The annotation list** (the **Annotations** tab of the bottom panel) shows those of the view in front, by group,
 with the type, the text and where they are. Clicking takes the graph to the annotation; the box shows or hides it
@@ -682,12 +684,49 @@ Both start unchecked on every export, and the dialog lists what each trace gets.
 (filtered), and the metadata says that the original data is not in it. The filter starts before the section, so the ends
 of the file are those of the whole capture filtered, with no transient.
 
-**The page and the properties.** The page opens at the size that fits the screen; the magnifier button shows it at
-real size (the true millimeters, to check the lettering), and the choice is remembered. The arrow of **+** creates a
-figure from a page template, with each one's thumbnail. The properties are in four tabs: **Figure** (the page, the
-style and the grid), **Panel** (the view, the label, the axes and the traces), **Element** (the inset and the
-annotations) and **Export**; clicking a panel opens its tab, and each section collapses through its arrow and is
-remembered.
+**A new figure is ready to publish.** **+** makes the figure of the time view open in Analysis with three cycles of the
+mains, its spectrum, the titles and the units. If the project has no spectrum yet, it is opened in Analysis, with Welch's
+method. Without the mains in the signal (a test tone, a short stretch), the time panel shows what the view shows. The
+**Make a figure from the view** button, in Analysis, takes only that view, with its zoom.
+
+**The screen.** On the left are the things to put on the page and the list of layers; in the center, the page, with the
+toolbar above it; on the right, the properties of what is selected: the page, a panel or an object. The page opens at the
+size that fits the screen; the magnifier button shows it at real size (the true millimeters, to check the lettering), and
+the choice is remembered. **Export** is at the top right, and its arrow has the export options, copy, export all and the
+package.
+
+**The insert panel** has five tabs, each with a search: **Figures** (the project's), **Views** (Analysis's), **Shapes**
+(texts, lines, arrows, shapes, callouts, reference number, legend, QR code and image), **Templates** (the ready-made pages,
+your templates and the recipes) and **Images** (the recently used ones). Drag onto the page, or click and draw on it;
+double-click puts it in the middle. An image file can be dropped straight onto the page, and **Ctrl+V** pastes a copied
+image.
+
+**The toolbar** creates with the mouse, and each tool has a letter: **V** select, **T** text, **S** arrow, **L** line,
+**B** polyline (click each point, and double-click to finish), **R** rectangle, **O** ellipse, **C** callout and **N**
+reference number (drag from what it points at to where it goes).
+
+**One click, the right edits.** Click a curve, an axis, its numbers, the legend, a text, a shape, an image or the page
+background: its edits show up in a bar next to it, and the properties on the right show the rest. For a curve, for
+example, the bar has the color, the width, the dashes, the fill under it and the name in the legend. **Esc** closes the
+bar, and **Bar next to what was clicked**, in Settings → Appearance, turns it off.
+
+**Moving and arranging the objects:**
+
+- **drag** to move; the **handles** change the size, and the one above, away from the box, rotates. **Shift** moves in a
+  straight line or keeps the proportions; **Alt** takes a copy or, on a handle, stretches from the center;
+- **the guides** show up when an edge or the middle lines up with another object, with the margins or with the middle of
+  the page, and when the gaps become equal. The magnet and the angle in the footer work here too, and **Ctrl** during the
+  gesture inverts the magnet;
+- **Shift and click** add to the selection, and a rectangle dragged on the background selects what it covers. With several
+  selected, the bar aligns, distributes and matches them;
+- **the arrow keys** move 1 mm (10 mm with Shift, 0.1 mm with Ctrl);
+- **Ctrl+C**, **Ctrl+X**, **Ctrl+V** and **Ctrl+D** copy, cut, paste and duplicate, also from one figure to another;
+  **Ctrl+G** groups (**Ctrl+Shift+G** ungroups), **Ctrl+L** locks, and **Ctrl+]** and **Ctrl+[** change the order (with
+  Shift, all the way to the front or to the back);
+- **double-clicking** a text edits it right there: **Ctrl+Enter** or a click outside saves, and Esc gives up.
+
+**The layers**, at the bottom left, list the panels and the objects, the front one first. Drag to change the order, use the
+eye to hide and the padlock to lock; double-click changes the name.
 
 **All view types** become panels: besides time and spectrum, the spectrogram (with the color bar), the bands, the
 harmonics and the histogram (as bars), the quality, the events, XY, transfer, the metrics, the Instrument and the probe
@@ -699,9 +738,9 @@ shades of gray with dashes, for black and white; viridis), the minor ticks and, 
 spectrum in log on both), the format of the y numbers (scientific, engineering, fixed decimals) and the harmonic order
 on a second x above the spectrum (50 or 60 Hz). A trace's style in the panel still wins over the palette.
 
-**Editing with the mouse, on the page itself:**
+**Editing the graphs with the mouse, on the page itself:**
 
-- **hovering** over an element outlines it; **clicking** chooses it and opens its tab and field. The elements are the
+- **hovering** over an element outlines it; **clicking** chooses it and opens its field. The elements are the curves, the
   axes, the label (a), the axis names, the legend and each of its entries, the annotations, the inset, the grid
   divisions and the bottom edge of the page;
 - **dragging** the legend releases it anywhere; the label and the axis names move (in pt); the annotation moves whole
@@ -720,35 +759,38 @@ on a second x above the spectrum (50 or 60 Hz). A trace's style in the panel sti
 - **double-clicking** (or Enter, or F2) a text edits it right there: the label, an axis name, an annotation text or a
   trace name in the legend. With `$`, the math preview shows below; Enter saves, Esc gives up.
 
-**The recipes** (the arrow of +): "the time and the spectrum, one below the other" (from the open time view; the
-spectrum is opened in Analysis if missing) and "the open views in a grid" (up to six, in one or two columns).
+**The recipes**, in the **Templates** tab: **Time and spectrum** (the same figure as **+**) and **All views** (the ones open
+in Analysis, up to six, in one or two columns).
 
 **Right-clicking** a curve name in the legend changes its color, thickness, dashes and marker right there.
 **Right-clicking** an element of the page has its style, hide, "As in the view" (back to automatic) and "Go to the
-view" (Analysis, at the panel's stretch). **Dragging a view** from the project tree or from the "Views" list (next to
-the figures) onto an empty cell makes a panel; onto a panel, it replaces its view. **Shift and dragging** a panel swaps
+view" (Analysis, at the panel's stretch). **Dragging a view** from the project tree or from the **Views** tab onto an empty cell makes a panel; onto a panel, it replaces its view. **Shift and dragging** a panel swaps
 it with another, and from the corner it stretches it over the neighboring cells. The **ruler** in mm (with the
 journal's column marked) is at the top and on the left, and **Ctrl and the wheel** outside the data zoom the page (25
 to 300 %).
 
-**The grid and the panels:** the weights of the rows and columns, the gap between the panels (in the Figure tab) and
-the cell left empty on purpose, dashed on the page (only on screen). **The image panel** ("Image…", in the panel tab)
+**The grid and the panels:** the weights of the rows and columns, the gap between the panels (in the page properties) and
+the cell left empty on purpose, dashed on the page (only on screen). **The image panel** ("Image…", in the panel properties)
 puts a photo of the bench or the circuit diagram next to the graphs, in its own proportion (the reproducible package
 does not carry it yet). The figure list shows each one's thumbnail and changes order by dragging.
 
 **Texts and the legend:** the panel title (in the middle, next to the label), the size and bold of a single text (the
-title, the label, the axis names), the figure's **free texts** (the footnote, the arrow between two panels: they are
-dragged and edited on the page), the columns, the frame and the background of the legend, the order of the entries
+title, the label, the axis names), the columns, the frame and the background of the legend, the order of the entries
 (dragging in the list) and the hidden ones, and the figure's **single legend**, at the bottom and outside the panels.
 **"Apply the style to all figures"** carries the style in one step, and the **figure templates** (the grid, the style,
-the page and the texts, with a name) are in the arrow of **+**. **"Real LaTeX in the text"**, in Style, typesets the
+the page and the texts, with a name) are in the **Templates** tab. **"Real LaTeX in the text"**, in Style, typesets the
 whole text with the installed LaTeX (with its commands, in Times or Helvetica); without LaTeX, the figure comes out as
 before, and the check warns.
 
-**Free layout** (the pasteboard, in the Figure tab) releases the panels from the grid: each one stays where it was and
-goes anywhere on the page with **Shift and the mouse**; from the bottom right corner, it changes size. The guides show
-up at the edges and in the middle of the other panels and in the middle of the page (Alt releases them). A view dropped
-outside the panels becomes a panel there. Turned off, the grid comes back.
+**The free page.** On the sheets from A4 to A0 and on the banner, the panels start free: each one goes anywhere, is resized
+by its handles and lines up with the objects. On the column pages, the panels follow the grid, and **Free from the grid**,
+in the panel properties, releases them (**Free layout**, in the page properties, does the same and brings it back). On a
+free panel, dragging moves it; **double-click enters its data**, to pan and zoom, and Esc leaves.
+
+**A page of any size.** In the page properties: the width and the height in mm, cm, inches or pixels, the button that turns
+the sheet, the background color or image, the **margins** (guide lines, which are not printed) and the **bleed**: how far
+the background runs past the edge, for the print shop to trim. It only goes into the file with **With the bleed** checked
+when exporting.
 
 **The check** below the page points out what the journal rejects or the reader cannot see: lettering smaller than the
 profile minimum (for IEEE, 8 pt), a line thinner than 0.5 pt, the raster part below 300 dpi, two colors that get mixed
@@ -760,9 +802,9 @@ only what changed. In a continuous adjustment (spinning a number, dragging), it 
 right away, and then in full.
 
 **Vector output in one gesture:** **Ctrl+E** (or the page bar's "Export") writes the figure to its last file, without
-the dialog (the first time asks where); **Ctrl+Shift+E** opens the Export tab. The **Drag** handle, on the page bar,
+the dialog (the first time asks where); **Ctrl+Shift+E** opens the export options. The **Drag** handle, on the page bar,
 carries the file (as PDF, or in the chosen vector format) to the file manager, Inkscape, LibreOffice or the browser.
-Copying puts the PNG, the SVG and the PDF. **"Keep exported"**, in the Export tab, links the figure to a file (the PDF
+Copying puts the PNG, the SVG and the PDF. **"Keep exported"**, in the export options, links the figure to a file (the PDF
 the paper's LaTeX includes): it is written again at every change of the figure or of the linked view, and the link goes
 with the project.
 

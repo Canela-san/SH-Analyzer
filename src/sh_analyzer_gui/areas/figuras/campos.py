@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QToolButton, QWidget
 
 from ... import idioma
+from ...componentes.basicos import texto_ao_lado
 from ...componentes.escolha_de_cor import EscolhaDeCor
 from ...dados.figura import UNIDADES_DA_PAGINA
 from ...tema.aplicar import aparencia
@@ -50,7 +51,7 @@ class BotaoDeCor(QToolButton):
             tirar.setText(self.sem_cor)
             tirar.setObjectName("sem_cor")
             IconeDoTema(tirar, "x")
-            tirar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            texto_ao_lado(tirar)
             tirar.clicked.connect(lambda: (folha.close(), self._escolheu("")))
             folha.coluna.addWidget(tirar)
         folha.abrir_junto(self)

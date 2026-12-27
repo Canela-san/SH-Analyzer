@@ -1,3 +1,16 @@
+v1.5.0 is the one with the studio: the Figures area was rebuilt, and now a paper, a slide, a poster or a banner is put together with the mouse, on the page itself:
+
+- **the page moves with your hand:** drag a text, a shape or, on the free page, a graph, and it moves right away, at ~3 ms per frame on a sheet with 30 objects. The handles stretch and rotate, and releasing is one Ctrl+Z step;
+- **fourteen types of object:** text, equation, line, arrow, polyline, rectangle, ellipse, polygon, brace, callout, reference number, image, legend and QR code, with shadow, gradient, rounded corners and transparency;
+- **the insert panel:** the views, the shapes, the templates and the images on the left, with a search. Drag onto the page, or click and draw on it. The tools also have letters: T text, S arrow, R rectangle...;
+- **one click, the right edits:** click a curve, an axis, the legend, a text or an image, and a bar next to it shows only what changes that: the color of the curve, the fill under it, the log scale, the order of the legend;
+- **aligning without a ruler:** the guides show up when an edge or the middle lines up with another object, and when the gaps become equal. With several selected, the bar aligns, distributes and matches them. The guides also work when dragging a drawing in the Analysis;
+- **a page of any size:** in mm, cm, inches or pixels, with sheets from A4 to A0, a 90 × 120 cm banner, the background color or image, the margins and the bleed for the print shop;
+- **the layers:** a list to change the order, hide, lock and name each item, with groups and copy and paste between figures;
+- **the new figure ready to publish:** + brings three cycles of the mains and the Welch spectrum, with the titles and the units;
+- **the screen same as the file:** the drawing on the page and the PDF, the SVG or the PNG come from the same place, and a test compares the two;
+- **old projects open the same:** only a project that uses the free page or the new objects moves to a format that v1.4.9 does not open.
+
 v1.4.9 is the one with the graphs: the magnet that finds the zeros and peaks of the wave, the appearance of each trace and eight new loading screens:
 
 - **the magnet (F3):** the cursors and the drawings snap to the zeros and peaks of the fundamental, not to the crossings of the switching ripple. One cycle measured this way on the example is off by less than 1 mHz: by eye, it was off by 0.34 Hz. The footer chooses what it catches (the angles of the wave, the samples, the spectrum peaks, the ends and centers of the other drawings...), and Ctrl inverts it during a gesture;

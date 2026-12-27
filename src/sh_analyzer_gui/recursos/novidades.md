@@ -1,3 +1,16 @@
+A v1.5.0 é a do estúdio: a área Figuras foi refeita, e agora um artigo, um slide, um pôster ou um banner se monta com o mouse, na própria página:
+
+- **a página se move com a mão:** arraste um texto, uma forma ou, na página livre, um gráfico, e ele anda na hora, a ~3 ms por quadro numa folha com 30 objetos. As alças esticam e giram, e soltar é um passo do Ctrl+Z;
+- **catorze tipos de objeto:** texto, equação, linha, seta, linha quebrada, retângulo, elipse, polígono, chave, balão, número de chamada, imagem, legenda e código QR, com sombra, degradê, cantos redondos e transparência;
+- **o painel de inserir:** as vistas, as formas, os modelos e as imagens à esquerda, com a busca. Arraste até a página, ou clique e desenhe nela. As ferramentas também têm letras: T texto, S seta, R retângulo...;
+- **um clique, as edições certas:** clique numa curva, num eixo, na legenda, num texto ou numa imagem, e uma barra ao lado mostra só o que muda aquilo: a cor da curva, o preenchimento embaixo dela, a escala log, a ordem da legenda;
+- **alinhar sem régua:** as guias aparecem quando uma borda ou o meio se alinha com outro objeto, e quando os vãos ficam iguais. Com vários escolhidos, a barra alinha, distribui e iguala. As guias valem também ao arrastar um desenho na Análise;
+- **a página de qualquer tamanho:** em mm, cm, polegadas ou pixels, com folhas de A4 a A0, um banner de 90 × 120 cm, a cor ou a imagem do fundo, as margens e a sangria para a gráfica;
+- **as camadas:** uma lista para mudar a ordem, esconder, travar e dar nome a cada item, com grupos e copiar e colar entre as figuras;
+- **a figura nova já publicável:** o + traz três ciclos da rede e o espectro de Welch, com os títulos e as unidades;
+- **a tela igual ao arquivo:** o desenho na página e o PDF, o SVG ou o PNG saem do mesmo lugar, e um teste compara os dois;
+- **os projetos antigos abrem iguais:** só o projeto que usa a página livre ou os objetos novos passa a um formato que a v1.4.9 não abre.
+
 A v1.4.9 é a dos gráficos: o ímã que acha os zeros e os picos da onda, a aparência de cada traço e oito telas de carregamento novas:
 
 - **o ímã (F3):** os cursores e os desenhos se prendem nos zeros e nos picos da fundamental, e não nos cruzamentos da ondulação do chaveamento. Um ciclo medido assim no exemplo erra menos de 1 mHz: a olho, errava 0,34 Hz. No rodapé se escolhe o que ele pega (os ângulos da onda, as amostras, os picos do espectro, as pontas e os centros dos outros desenhos...), e o Ctrl o inverte durante um gesto;

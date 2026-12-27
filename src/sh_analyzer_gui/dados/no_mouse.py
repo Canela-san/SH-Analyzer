@@ -15,6 +15,7 @@ Ponto = tuple[float, float]
 SO_O_CONTORNO = ("retangulo", "elipse", "poligono")
 """Os que, sem fundo, deixam o clique no meio passar para o que está embaixo."""
 QUADRADOS = ("qr", "chamada")
+LETRA_DO_ARTIGO_PT = 8.0
 COMPRIMENTO_DE_FABRICA_MM = 30.0
 
 
@@ -112,11 +113,39 @@ def _caixa(a: Ponto, b: Ponto, quadrado: bool, do_centro: bool) -> tuple[float, 
     return min(a[0], a[0] + dx), min(a[1], a[1] + dy), abs(dx), abs(dy)
 
 
+def escala_da(figura: Figura) -> float:
+    """Quantas vezes a letra da figura é a de um artigo: o que nasce nela cresce junto."""
+    return max(1.0, figura.estilo.texto_pt / LETRA_DO_ARTIGO_PT)
+
+
+def _na_escala(tipo: str, escala: float, campos: dict, com_o_tamanho: bool) -> dict:
+    """Os ``campos`` com o traço, os cantos e a margem de fábrica na ``escala``; ``com_o_tamanho``: a caixa também, se
+    quem pediu não a disse."""
+    if escala == 1.0:
+        return campos
+    fabrica, saida = novo(tipo, "fabrica", 0.0, 0.0, **campos), dict(campos)
+    for nome in ("espessura_pt", "raio_mm", "margem_mm"):
+        if valor := getattr(fabrica, nome):
+            saida[nome] = round(valor * escala, 3)
+    if (com_o_tamanho or tipo == "chamada") and "largura" not in campos:
+        saida |= {nome: round(getattr(fabrica, nome) * escala, 3) for nome in ("largura", "altura")}
+    return saida
+
+
 def do_arrasto(
-    tipo: str, id_: str, a: Ponto, b: Ponto, *, quadrado: bool = False, do_centro: bool = False, **campos
+    tipo: str,
+    id_: str,
+    a: Ponto,
+    b: Ponto,
+    *,
+    quadrado: bool = False,
+    do_centro: bool = False,
+    escala: float = 1.0,
+    **campos,
 ) -> Objeto:
     """O objeto desenhado com o mouse de ``a`` a ``b``: a caixa, as duas pontas de uma linha ou, na chamada, do que ela
-    aponta até o número."""
+    aponta até o número. ``escala``: a :func:`escala_da` figura."""
+    campos = _na_escala(tipo, escala, campos, False)
     if tipo in ("linha", "seta"):
         return novo(tipo, id_, 0.0, 0.0, **campos).com_os_pontos([a, b])
     if tipo == "chamada":
@@ -132,22 +161,24 @@ def do_arrasto(
     return novo(tipo, id_, x, y, **campos).com(largura=largura, altura=altura)
 
 
-def do_clique(tipo: str, id_: str, onde: Ponto, **campos) -> Objeto:
-    """O objeto do tamanho de fábrica com o meio em ``onde`` (um texto começa ali)."""
+def do_clique(tipo: str, id_: str, onde: Ponto, *, escala: float = 1.0, **campos) -> Objeto:
+    """O objeto do tamanho de fábrica, na ``escala``, com o meio em ``onde`` (um texto começa ali)."""
+    campos = _na_escala(tipo, escala, campos, True)
     o = novo(tipo, id_, *onde, **campos)
     if tipo in ("linha", "seta"):
-        meio = COMPRIMENTO_DE_FABRICA_MM / 2
+        meio = COMPRIMENTO_DE_FABRICA_MM * escala / 2
         return o.com_os_pontos([(onde[0] - meio, onde[1]), (onde[0] + meio, onde[1])])
     if o.tipo == "balao":
-        return o.com(alvo=(onde[0] + 3.0, onde[1] + 16.0))
+        return o.com(alvo=(onde[0] + 3.0 * escala, onde[1] + 16.0 * escala))
     if o.automatico:
         return o
     altura = o.altura or (o.largura if tipo in QUADRADOS else 0.0)
     return o.com(x=onde[0] - o.largura / 2, y=onde[1] - altura / 2)
 
 
-def dos_pontos(tipo: str, id_: str, pontos: Sequence[Ponto], **campos) -> Objeto | None:
+def dos_pontos(tipo: str, id_: str, pontos: Sequence[Ponto], *, escala: float = 1.0, **campos) -> Objeto | None:
     """A polilinha ou o polígono dos cliques; ``None``: pontos de menos."""
+    campos = _na_escala(tipo, escala, campos, False)
     unicos: list[Ponto] = []
     for p in pontos:
         if not unicos or math.dist(p, unicos[-1]) > 1e-6:

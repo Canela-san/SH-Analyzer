@@ -21,7 +21,7 @@ from sh_analyzer_gui.areas.analise.arvore import PAPEL_CORES, PAPEL_DETALHE, PAP
 from sh_analyzer_gui.componentes.toast import Toast  # noqa: E402
 from sh_analyzer_gui.dados.captura import ParametrosSemCabecalho, abrir_fonte  # noqa: E402
 from sh_analyzer_gui.dados.piramide import Cancelado  # noqa: E402
-from sh_analyzer_gui.dados.projeto import VERSAO as VERSAO_DO_PROJETO  # noqa: E402
+from sh_analyzer_gui.dados.projeto import VERSAO_SEM_O_ESTUDIO as VERSAO_DO_PROJETO  # noqa: E402
 from sh_analyzer_gui.janela import JanelaPrincipal  # noqa: E402
 from sh_analyzer_gui.modelo.comandos import AdicionarFonte, AdicionarVista, MudarTracos, RemoverFonte  # noqa: E402
 from sh_analyzer_gui.modelo.objetos import FonteDoProjeto, Projeto, Vista  # noqa: E402

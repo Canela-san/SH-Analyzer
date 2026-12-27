@@ -241,7 +241,7 @@ PGFPlots saem iguais à tela.
 
 **Um clique na curva** abre, ao lado dela, uma barra pequena: a cor, a espessura, o traço, o desenho e a opacidade. O último
 botão dela leva ao inspetor, onde está tudo. O zoom, o Esc e o clique em outro lugar a fecham. Quem não a quer desliga
-**Barra ao clicar numa curva** em Configurações → Aparência.
+**Barra ao lado do que foi clicado** em Configurações → Aparência.
 
 **No inspetor**, com o traço selecionado:
 
@@ -318,6 +318,8 @@ caderno de notas uma referência ao ponto, ao trecho entre os cursores, à janel
 
 **Nos pontos da onda:** o botão do ímã, na barra de anotação, é o mesmo do rodapé (F3). Com ele, a ponta da seta, o marcador e
 os cantos se prendem nos zeros, nos picos e nos outros desenhos ([O ímã e os ângulos](#ima)).
+Ao arrastar um desenho, as **guias** aparecem quando a borda ou o meio dele se alinha com outro, e quando os vãos entre
+três ficam iguais; o Ctrl o solta delas.
 
 **A lista das anotações** (a aba **Anotações** do painel de baixo) mostra as da vista à frente, por grupo, com o
 tipo, o texto e onde estão. O clique leva o gráfico até a anotação; a caixa a mostra ou esconde (a escondida não vai
@@ -721,11 +723,47 @@ As duas começam desmarcadas a cada exportação, e o diálogo lista o que cada 
 "filtrado", e os metadados dizem que os dados originais não estão nele. O filtro começa antes do trecho, então as pontas do
 arquivo são as da captura inteira filtrada, sem transitório.
 
-**A página e as propriedades.** A página abre no tamanho que cabe na tela; o botão da lupa a mostra no tamanho real
-(os milímetros de verdade, para conferir as letras), e a escolha fica lembrada. A seta do **+** cria uma figura num
-modelo de página, com a miniatura de cada. As propriedades ficam em quatro abas: **Figura** (a página, o estilo e a
-grade), **Painel** (a vista, o rótulo, os eixos e os traços), **Elemento** (o inset e as anotações) e **Exportar**;
-o clique num painel abre a aba dele, e cada seção fecha pela seta e fica lembrada.
+**Uma figura nova já nasce publicável.** O **+** faz a figura da vista de tempo aberta na Análise com três ciclos da rede,
+o espectro dela, os títulos e as unidades. Se o projeto ainda não tem o espectro, ele é aberto na Análise, pelo método de
+Welch. Sem a rede no sinal (um tom de teste, um trecho curto), o painel do tempo mostra o que a vista mostra. O botão
+**Fazer uma figura com a vista**, na Análise, leva só aquela vista, com o zoom dela.
+
+**A tela.** À esquerda ficam o que se põe na página e a lista de camadas; no centro, a página, com a barra de ferramentas
+em cima; à direita, as propriedades do que está escolhido: a página, um painel ou um objeto. A página abre no tamanho que
+cabe na tela; o botão da lupa a mostra no tamanho real (os milímetros de verdade, para conferir as letras), e a escolha
+fica lembrada. O **Exportar** fica em cima, à direita, e a setinha dele tem as opções da exportação, o copiar, o exportar
+todas e o pacote.
+
+**O painel de inserir** tem cinco abas, cada uma com a busca: **Figuras** (as do projeto), **Vistas** (as da Análise),
+**Formas** (textos, linhas, setas, formas, balões, número de chamada, legenda, código QR e imagem), **Modelos** (as páginas
+prontas, os seus modelos e as receitas) e **Imagens** (as usadas há pouco). Arraste até a página, ou clique e desenhe nela;
+o duplo clique põe no meio. Um arquivo de imagem pode ser solto direto na página, e o **Ctrl+V** cola a imagem copiada.
+
+**A barra de ferramentas** cria com o mouse, e cada ferramenta tem uma letra: **V** escolher, **T** texto, **S** seta,
+**L** linha, **B** linha quebrada (um clique em cada ponto, e o duplo clique acaba), **R** retângulo, **O** elipse, **C**
+balão e **N** número de chamada (arraste do que ele aponta até o lugar dele).
+
+**Um clique, as edições certas.** Clique numa curva, num eixo, nos números dele, na legenda, num texto, numa forma, numa
+imagem ou no fundo da página: as edições dele aparecem numa barra ao lado, e as propriedades à direita mostram o resto.
+Numa curva, por exemplo, a barra tem a cor, a espessura, o traço, o preenchimento embaixo dela e o nome na legenda. O
+**Esc** fecha a barra, e **Barra ao lado do que foi clicado**, em Configurações → Aparência, a desliga.
+
+**Mover e arrumar os objetos:**
+
+- **arraste** para mover; as **alças** mudam o tamanho, e a de cima, solta da caixa, gira. **Shift** anda em linha reta ou
+  mantém a proporção; **Alt** leva uma cópia ou, numa alça, estica a partir do centro;
+- **as guias** aparecem quando uma borda ou o meio se alinha com outro objeto, com as margens ou com o meio da página, e
+  quando os vãos ficam iguais. O ímã e o ângulo do rodapé valem aqui também, e o **Ctrl** durante o gesto inverte o ímã;
+- **Shift e o clique** somam à escolha, e um retângulo arrastado no fundo escolhe o que ele cobre. Com vários escolhidos, a
+  barra os alinha, distribui e iguala;
+- **as setas** movem 1 mm (10 mm com Shift, 0,1 mm com Ctrl);
+- **Ctrl+C**, **Ctrl+X**, **Ctrl+V** e **Ctrl+D** copiam, cortam, colam e duplicam, também de uma figura para outra;
+  **Ctrl+G** agrupa (**Ctrl+Shift+G** desagrupa), **Ctrl+L** trava, e **Ctrl+]** e **Ctrl+[** mudam a ordem (com Shift,
+  até a frente ou até o fundo);
+- **o duplo clique** num texto o edita ali mesmo: **Ctrl+Enter** ou um clique fora grava, e o Esc desiste.
+
+**As camadas**, embaixo à esquerda, listam os painéis e os objetos, o da frente primeiro. Arraste para mudar a ordem, use o
+olho para esconder e o cadeado para travar; o duplo clique muda o nome.
 
 **Todos os tipos de vista** viram painel: além do tempo e do espectro, o espectrograma (com a barra de cores), as
 bandas, os harmônicos e o histograma (em barras), a qualidade, os eventos, o XY, a transferência, as métricas, o
@@ -737,9 +775,9 @@ de cinza com tracejados, para o preto e branco; viridis), as marcas menores e, p
 (o espectro em log nos dois), o formato dos números do y (científico, de engenharia, casas fixas) e a ordem harmônica
 num segundo x em cima do espectro (50 ou 60 Hz). O estilo de um traço no painel ainda ganha da paleta.
 
-**Editar com o mouse, na própria página:**
+**Editar os gráficos com o mouse, na própria página:**
 
-- **passar** por um elemento o contorna; **clicar** o escolhe e abre a aba e o campo dele. Os elementos são os
+- **passar** por um elemento o contorna; **clicar** o escolhe e abre o campo dele. Os elementos são as curvas, os
   eixos, o rótulo (a), os nomes dos eixos, a legenda e cada entrada dela, as anotações, o inset, as divisões da grade
   e a borda de baixo da página;
 - **arrastar** a legenda a solta em qualquer lugar; o rótulo e os nomes dos eixos andam (em pt); a anotação anda
@@ -759,34 +797,36 @@ num segundo x em cima do espectro (50 ou 60 Hz). O estilo de um traço no painel
   anotação ou o nome de um traço na legenda. Com `$`, a prévia da matemática aparece embaixo; Enter grava, Esc
   desiste.
 
-**As receitas** (a seta do +): "o tempo e o espectro, um embaixo do outro" (da vista de tempo aberta; o espectro é
-aberto na Análise se faltar) e "as vistas abertas numa grade" (até seis, em uma ou duas colunas).
+**As receitas**, na aba **Modelos**: **Tempo e espectro** (a mesma figura do **+**) e **Todas as vistas** (as abertas na
+Análise, até seis, em uma ou duas colunas).
 
 **O clique direito** no nome de uma curva na legenda muda ali mesmo a cor, a espessura, o tracejado e o marcador.
 **O clique direito** num elemento da página tem o estilo dele, esconder, "Como na vista" (volta ao automático) e
-"Ir para a vista" (a Análise, no trecho do painel). **Arrastar uma vista** da árvore do projeto ou da lista "Vistas"
-(ao lado das figuras) até uma célula vazia faz um painel; sobre um painel, troca a vista dele. **Shift e o arrasto**
+"Ir para a vista" (a Análise, no trecho do painel). **Arrastar uma vista** da árvore do projeto ou da aba **Vistas** até uma célula vazia faz um painel; sobre um painel, troca a vista dele. **Shift e o arrasto**
 de um painel o troca de lugar com outro, e pelo canto o estica sobre as células vizinhas. A **régua** em mm (com a
 coluna da revista marcada) fica em cima e à esquerda, e **Ctrl e a roda** fora dos dados dão o zoom da página (25 a
 300 %).
 
-**A grade e os painéis:** os pesos das linhas e das colunas, o vão entre os painéis (na aba Figura) e a célula vazia
-de propósito, tracejada na página (só na tela). **O painel de imagem** ("Imagem…", na aba do painel) põe uma foto da
+**A grade e os painéis:** os pesos das linhas e das colunas, o vão entre os painéis (nas propriedades da página) e a célula vazia
+de propósito, tracejada na página (só na tela). **O painel de imagem** ("Imagem…", nas propriedades do painel) põe uma foto da
 bancada ou o esquema do circuito ao lado dos gráficos, na proporção dela (o pacote reproduzível ainda não a leva).
 A lista das figuras mostra a miniatura de cada uma e muda de ordem pelo arrasto.
 
 **Os textos e a legenda:** o título do painel (no meio, ao lado do rótulo), o tamanho e o negrito de um texto só (o
-título, o rótulo, os nomes dos eixos), os **textos livres** da figura (a nota de rodapé, a seta entre dois painéis:
-eles se arrastam e se editam na página), as colunas, a moldura e o fundo da legenda, a ordem das entradas (arrastando
+título, o rótulo, os nomes dos eixos), as colunas, a moldura e o fundo da legenda, a ordem das entradas (arrastando
 na lista) e as escondidas, e a **legenda única** da figura, embaixo e fora dos painéis. **"Aplicar o estilo a todas
 as figuras"** leva o estilo num passo, e os **modelos de figura** (a grade, o estilo, a página e os textos, com um
-nome) ficam na seta do **+**. **"LaTeX de verdade no texto"**, no Estilo, compõe o texto inteiro pelo LaTeX instalado
+nome) ficam na aba **Modelos**. **"LaTeX de verdade no texto"**, no Estilo, compõe o texto inteiro pelo LaTeX instalado
 (com os comandos dele, em Times ou Helvetica); sem o LaTeX, a figura sai como antes, e a conferência avisa.
 
-**A composição livre** (a prancheta, na aba Figura) solta os painéis da grade: cada um fica onde estava e vai para
-qualquer lugar da página com o **Shift e o mouse**; pelo canto de baixo à direita, ele muda de tamanho. As guias
-aparecem nas bordas e no meio dos outros painéis e no meio da página (o Alt solta delas). Uma vista solta fora dos
-painéis vira um painel ali. Desligada, a grade volta.
+**A página livre.** Nas folhas de A4 a A0 e no banner, os painéis já nascem soltos: cada um vai a qualquer lugar, muda de
+tamanho pelas alças e se alinha com os objetos. Nas páginas de coluna, os painéis seguem a grade, e **Soltar da grade**, nas
+propriedades do painel, os solta (**Composição livre**, nas propriedades da página, faz o mesmo e volta). Num painel solto,
+arrastar o move; o **duplo clique entra nos dados** dele, para andar e ampliar, e o Esc sai.
+
+**A página de qualquer tamanho.** Nas propriedades da página, a largura e a altura em mm, cm, polegadas ou pixels, o botão
+que vira a folha, a cor ou a imagem do fundo, as **margens** (linhas de guia, que não se imprimem) e a **sangria**: quanto o
+fundo passa da borda, para a gráfica cortar. Ela só vai para o arquivo com **Com a sangria** marcado na exportação.
 
 **A conferência** embaixo da página aponta o que a revista recusa ou o leitor não enxerga: a letra menor que o mínimo
 do perfil (no IEEE, 8 pt), a linha mais fina que 0,5 pt, a parte raster abaixo de 300 dpi, duas cores que se
@@ -798,9 +838,9 @@ o que mudou. Num ajuste contínuo (girar um número, arrastar), ela sai primeiro
 inteira.
 
 **O vetorial num gesto:** **Ctrl+E** (ou o "Exportar" da barra da página) grava a figura no último arquivo dela,
-sem o diálogo (a primeira vez pergunta onde); **Ctrl+Shift+E** abre a aba Exportar. A alça **Arrastar**, na barra da
+sem o diálogo (a primeira vez pergunta onde); **Ctrl+Shift+E** abre as opções da exportação. A alça **Arrastar**, na barra da
 página, leva o arquivo (em PDF, ou no vetorial escolhido) para o gerenciador de arquivos, o Inkscape, o LibreOffice
-ou o navegador. O copiar põe a PNG, o SVG e o PDF. **"Manter exportada"**, na aba Exportar, liga a figura a um
+ou o navegador. O copiar põe a PNG, o SVG e o PDF. **"Manter exportada"**, nas opções da exportação, liga a figura a um
 arquivo (o PDF que o LaTeX do artigo inclui): ele é gravado de novo a cada mudança da figura ou da vista ligada, e a
 ligação vai com o projeto.
 

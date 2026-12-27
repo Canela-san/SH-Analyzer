@@ -21,6 +21,7 @@ import json
 import math
 import shutil
 import tempfile
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -698,21 +699,30 @@ class AreaDeFiguras(QWidget):
         figura = self.figura
         if figura is not None and self.painel_id not in {p.id for p in figura.paineis}:
             self.painel_id = figura.em_ordem()[0].id if figura.paineis else None
-        self.lista.blockSignals(True)
-        self.lista.clear()
-        for f in figuras:
-            item = QListWidgetItem(f"{f.nome}\n{descricao_da_pagina(f)}")
-            item.setData(Qt.ItemDataRole.UserRole, f.id)
-            item.setIcon(
-                self._miniaturas.get(f.id) or miniatura_da_pagina(f.largura_mm, f.altura_mm, LADO_DA_MINIATURA)
-            )
-            item.setToolTip(self.tr('Arraste para mudar a ordem (a do "Exportar todas")'))
-            self.lista.addItem(item)
-        ids = [f.id for f in figuras]
-        self.lista.setCurrentRow(ids.index(self.figura_id) if self.figura_id in ids else -1)
-        self.lista.blockSignals(False)
+        self._encher_a_lista(figuras)
         self._mostrar_os_vazios()
         self._mostrar()
+
+    def _encher_a_lista(self, figuras: Sequence[Figura]) -> None:
+        """As linhas da lista de figuras: só se refazem quando uma é outra (a cada edição, a página é quem tem pressa)."""
+        linhas = [(f.id, f"{f.nome}\n{descricao_da_pagina(f)}") for f in figuras]
+        self.lista.blockSignals(True)
+        agora = [self.lista.item(k) for k in range(self.lista.count())]
+        if linhas != [(i.data(Qt.ItemDataRole.UserRole), i.text()) for i in agora]:
+            self.lista.clear()
+            for f, (id_, texto) in zip(figuras, linhas, strict=True):
+                item = QListWidgetItem(texto)
+                item.setData(Qt.ItemDataRole.UserRole, id_)
+                item.setIcon(
+                    self._miniaturas.get(id_) or miniatura_da_pagina(f.largura_mm, f.altura_mm, LADO_DA_MINIATURA)
+                )
+                item.setToolTip(self.tr('Arraste para mudar a ordem (a do "Exportar todas")'))
+                self.lista.addItem(item)
+        ids = [f.id for f in figuras]
+        linha = ids.index(self.figura_id) if self.figura_id in ids else -1
+        if self.lista.currentRow() != linha:
+            self.lista.setCurrentRow(linha)
+        self.lista.blockSignals(False)
 
     def _mostrar_os_vazios(self) -> None:
         """A lista de figuras vazia dá lugar ao estado vazio dela."""
@@ -978,11 +988,12 @@ class AreaDeFiguras(QWidget):
         return [v for v in self.projeto.vistas if v.tipo in TIPOS_COM_FIGURA]
 
     def nova_figura(self, id_do_modelo: str = "ieee_1") -> Figura:
-        """O + da lista: com uma vista de tempo aberta na Análise, três ciclos dela e o espectro (FIG-07); com outra, a
-        figura dela; sem nenhuma, uma figura com o painel vazio."""
+        """O + da lista: com uma vista de tempo aberta na Análise (ou o espectro de uma), três ciclos dela e o espectro
+        (FIG-07); com outra, a figura dela; sem nenhuma, uma figura com o painel vazio."""
         vista = self.vista_ativa()
-        if vista is not None and vista.tipo == "tempo" and vista.tracos:
-            return self._figura_pronta(vista, id_do_modelo)
+        tempo = self._tempo_de(vista) if vista is not None else None
+        if tempo is not None and tempo.tracos:
+            return self._figura_pronta(tempo, id_do_modelo, vista if vista is not tempo else None)
         if vista is not None and vista.tipo in TIPOS_COM_FIGURA:
             return self.figura_da_vista(vista, id_do_modelo)
         n = len(self.projeto.figuras) + 1
@@ -1016,13 +1027,23 @@ class AreaDeFiguras(QWidget):
         self.escolher_figura(figura.id)
         return figura
 
-    def _figura_pronta(self, tempo: Vista, id_do_modelo: str = "ieee_1") -> Figura:
-        """Três ciclos da vista de ``tempo`` e o espectro dela, com os títulos. Sem um espectro no projeto, abre-se o de
-        Welch na Análise (o painel o acompanha), no mesmo passo de desfazer."""
+    def _tempo_de(self, vista: Vista) -> Vista | None:
+        """A própria vista de tempo ou, num espectro, a que ele segue."""
+        if vista.tipo == "tempo":
+            return vista
+        if vista.tipo != "espectro":
+            return None
+        de_tempo = [v for v in self.projeto.vistas if v.tipo == "tempo"]
+        segue = vista.opcoes.vista_de_tempo
+        return next((v for v in de_tempo if segue is None or v.id == segue), None)
+
+    def _figura_pronta(self, tempo: Vista, id_do_modelo: str = "ieee_1", espectro: Vista | None = None) -> Figura:
+        """Três ciclos da vista de ``tempo`` e o ``espectro`` dela, com os títulos. Sem um espectro no projeto, abre-se o
+        de Welch na Análise (o painel o acompanha), no mesmo passo de desfazer."""
         pilha = self.projeto.pilha
         pilha.beginMacro(self.tr("Nova figura"))
         try:
-            espectro = self._espectro_da(tempo)
+            espectro = espectro or self._espectro_da(tempo)
             paineis = [(fig.Painel(novo_id(), vista=tempo.id, limites_x=self._tres_ciclos(tempo)), "tempo")]
             if espectro is not None:
                 titulo = espectro.opcoes.metodo if espectro.opcoes.metodo in ("fft", "welch") else ""
@@ -1038,12 +1059,9 @@ class AreaDeFiguras(QWidget):
 
     def _espectro_da(self, tempo: Vista) -> Vista | None:
         """O espectro que segue a vista de ``tempo``; sem um, o de Welch, aberto agora (a vista ativa continua a mesma)."""
-        primeira = next((v for v in self.projeto.vistas if v.tipo == "tempo"), None)
         for v in self.projeto.vistas:
-            if v.tipo == "espectro":
-                segue = v.opcoes.vista_de_tempo
-                if segue == tempo.id or (segue is None and tempo is primeira):
-                    return v
+            if v.tipo == "espectro" and self._tempo_de(v) is tempo:
+                return v
         if self.analise is None:
             return None
         self.analise.ativar_vista(tempo)

@@ -511,7 +511,14 @@ class Mao:
         linha = f.tipo in ("linha", "seta")
         b = self._ponto_preso(g, ponto, mods, a if linha else None)
         o = no_mouse.do_arrasto(
-            f.tipo, "novo", a, b, quadrado=bool(mods & Shift), do_centro=bool(mods & Alt) and not linha, **f.campos
+            f.tipo,
+            "novo",
+            a,
+            b,
+            quadrado=bool(mods & Shift),
+            do_centro=bool(mods & Alt) and not linha,
+            escala=no_mouse.escala_da(g.base),
+            **f.campos,
         )
         g.agora = self._com_o_criado(g, o)
         g.medida = (
@@ -526,7 +533,8 @@ class Mao:
         if g.andou and g.agora is not g.base:
             o = g.agora.objetos[-1]
         else:
-            o = no_mouse.do_clique(f.tipo, "novo", self._ponto_preso(g, g.de, mods, None), **f.campos)
+            onde, escala = self._ponto_preso(g, g.de, mods, None), no_mouse.escala_da(g.base)
+            o = no_mouse.do_clique(f.tipo, "novo", onde, escala=escala, **f.campos)
         self.por(o)
 
     def por(self, o: Objeto) -> None:
@@ -551,9 +559,10 @@ class Mao:
         assert self.ferramenta is not None
         f = self.ferramenta
         pontos = [*g.pontos, *([mais] if mais is not None else [])]
-        feito = no_mouse.dos_pontos(f.tipo, "novo", pontos, **f.campos)
+        escala = no_mouse.escala_da(g.base)
+        feito = no_mouse.dos_pontos(f.tipo, "novo", pontos, escala=escala, **f.campos)
         if feito is None and len(pontos) > 1:  # o polígono, ainda com dois pontos: a linha entre eles
-            feito = no_mouse.dos_pontos("polilinha", "novo", pontos)
+            feito = no_mouse.dos_pontos("polilinha", "novo", pontos, escala=escala)
         return feito
 
     def fechar_os_pontos(self) -> bool:
@@ -562,7 +571,8 @@ class Mao:
         if g is None or g.tipo != "pontos":
             return False
         assert self.ferramenta is not None
-        o = no_mouse.dos_pontos(self.ferramenta.tipo, "novo", g.pontos, **self.ferramenta.campos)
+        f, escala = self.ferramenta, no_mouse.escala_da(g.base)
+        o = no_mouse.dos_pontos(f.tipo, "novo", g.pontos, escala=escala, **f.campos)
         self.gesto = None
         if o is None:
             self.usar(None)

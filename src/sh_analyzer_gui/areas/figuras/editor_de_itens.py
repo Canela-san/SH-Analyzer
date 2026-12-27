@@ -354,7 +354,8 @@ class EditorDeItens(QObject):
             self.pedir_uma_imagem(onde)
             return
         try:
-            self.folha.mao.por(no_mouse.do_clique(tipo, "novo", onde or self.meio_da_vista(), **campos))
+            escala = no_mouse.escala_da(self.figura)
+            self.folha.mao.por(no_mouse.do_clique(tipo, "novo", onde or self.meio_da_vista(), escala=escala, **campos))
         except FiguraInvalida as erro:
             Toast.mostrar(self.area.window(), str(erro), "aviso")
 

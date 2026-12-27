@@ -96,3 +96,23 @@ def test_os_pontos_viram_linha_ou_poligono():
     o = nm.dos_pontos("poligono", "n", [(0, 0), (10, 0), (10, 10), (10, 10)])
     assert o is not None and len(o.pontos) == 3  # o duplo clique repete o último
     assert math.isclose(o.largura, 10.0)
+
+
+def test_o_que_nasce_acompanha_o_tamanho_da_letra_da_pagina():
+    """Num banner, a seta e o número de chamada de um artigo quase somem: eles nascem na proporção da letra dele."""
+    from sh_analyzer_gui.dados import figura as fig
+
+    artigo, banner = (nm.escala_da(fig.nova("f", "F", m)) for m in ("ieee_1", "banner"))
+    assert artigo == 1.0 and banner == pytest.approx(34 / 8)
+    seta = nm.do_arrasto("seta", "s", (0, 0), (100, 0), escala=banner)
+    assert seta.espessura_pt == pytest.approx(4.25)
+    numero = nm.do_arrasto("chamada", "n", (0, 0), (100, 50), escala=banner)
+    assert (numero.largura, numero.altura) == pytest.approx((7 * banner, 7 * banner), abs=0.01)
+    assert numero.x + numero.largura / 2 == pytest.approx(100)
+    caixa = nm.do_clique("retangulo", "r", (200, 200), escala=banner, raio_mm=3.0)
+    assert (caixa.largura, caixa.raio_mm) == pytest.approx((40 * banner, 3 * banner), abs=0.01)
+    assert caixa.x + caixa.largura / 2 == pytest.approx(200)
+    # O que a pessoa já disse fica (a foto tem o tamanho dela), e o que não tem traço continua sem.
+    foto = nm.do_clique("imagem", "i", (200, 200), escala=banner, largura=300.0, altura=200.0)
+    assert (foto.largura, foto.altura, foto.espessura_pt) == (300.0, 200.0, 0.0)
+    assert nm.do_clique("retangulo", "r", (20, 20)).espessura_pt == 1.0

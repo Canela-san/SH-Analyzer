@@ -30,6 +30,11 @@ def test_a_figura_nova_mostra_tres_ciclos_e_o_espectro(janela, qtbot):  # noqa: 
     espectro = next(v for v in janela.projeto.vistas if v.id == b.vista)
     assert espectro.opcoes.metodo == "welch" and espectro.opcoes.vista_de_tempo == tempo.id
     assert area.vista_ativa() is tempo and janela.projeto.pilha.index() == passos + 1
+    # Com o espectro à frente, a mesma figura.
+    janela.area.ativar_vista(espectro)
+    do_espectro = area.nova_figura()
+    assert [p.vista for p in do_espectro.paineis] == [tempo.id, espectro.id]
+    janela.projeto.pilha.undo()
     # Outra figura usa o mesmo espectro; desfazer a primeira leva o que nasceu com ela.
     outra = area.nova_figura("slide")
     assert outra.paineis[1].vista == espectro.id and outra.colunas == 2

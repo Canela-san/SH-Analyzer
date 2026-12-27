@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QHBoxLayout,
     QLineEdit,
+    QListView,
     QListWidget,
     QListWidgetItem,
     QSpinBox,
@@ -129,6 +130,8 @@ class SecaoDaLegenda(_Painel):
         self.entradas.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.entradas.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.entradas.setMaximumHeight(120)
+        self.entradas.setWordWrap(True)  # o nome de uma captura é comprido
+        self.entradas.setResizeMode(QListView.ResizeMode.Adjust)
         self.entradas.itemChanged.connect(lambda _i: self._entradas())
         self.entradas.model().rowsMoved.connect(lambda *_a: self._entradas())
         self.quadro = secao(

@@ -25,7 +25,7 @@ import math
 from collections.abc import Iterator
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QMouseEvent, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QMouseEvent, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -127,6 +127,7 @@ class _Suporte(QWidget):
     def __init__(self, pagina: PaginaDaFigura):
         super().__init__()
         self.pagina = pagina
+        self._regua: tuple[tuple, QPixmap, QPixmap] | None = None  # do que ela foi feita, a de cima e a do lado
         self.setMouseTracking(True)
 
     def resizeEvent(self, evento) -> None:
@@ -159,35 +160,56 @@ class _Suporte(QWidget):
         if not pagina.regua or pagina._tamanho_mm is None or sem_folha or folha.width() < 10:
             return
         largura_mm, altura_mm = pagina._tamanho_mm
-        r = QRectF(folha.geometry())
-        por_mm = r.width() / largura_mm
-        t = aparencia().tema
+        r, t, razao = QRectF(folha.geometry()), aparencia().tema, self.devicePixelRatioF()
+        # A folha repinta a cada quadro de um arrasto, e o suporte com ela: a régua pronta só se refaz quando muda.
+        chave = (r.width(), r.height(), largura_mm, altura_mm, pagina.coluna_mm, t, razao, self.font().family())
+        if self._regua is None or self._regua[0] != chave:
+            por_mm = r.width() / largura_mm
+            de_cima = self._em_cima(por_mm, r.width(), largura_mm, razao)
+            self._regua = (chave, de_cima, self._do_lado(por_mm, r.height(), altura_mm, razao))
         p = QPainter(self)
+        p.drawPixmap(QPointF(r.left(), r.top() - ALTURA_DA_REGUA - 2), self._regua[1])
+        p.drawPixmap(QPointF(r.left() - ALTURA_DA_REGUA - 2, r.top()), self._regua[2])
+        p.end()
+
+    def _faixa(self, largura: float, altura: float, razao: float) -> tuple[QPixmap, QPainter]:
+        """Uma faixa da régua com o fundo, e o que pinta nela."""
+        mapa = QPixmap(math.ceil(largura * razao), math.ceil(altura * razao))
+        mapa.setDevicePixelRatio(razao)
+        mapa.fill(QColor(aparencia().tema.elevada))
+        p = QPainter(mapa)
         fonte = QFont(self.font())
         fonte.setPixelSize(9)
         p.setFont(fonte)
-        cima = QRectF(r.left(), r.top() - ALTURA_DA_REGUA - 2, r.width(), ALTURA_DA_REGUA)
-        esquerda = QRectF(r.left() - ALTURA_DA_REGUA - 2, r.top(), ALTURA_DA_REGUA, r.height())
-        for faixa in (cima, esquerda):
-            p.fillRect(faixa, QColor(t.elevada))
-        if pagina.coluna_mm:
-            self._pintar_a_coluna(p, cima, por_mm, pagina.coluna_mm, largura_mm)
-        p.setPen(QPen(QColor(t.mudo), 1.0))
+        return mapa, p
+
+    def _em_cima(self, por_mm: float, largura: float, largura_mm: float, razao: float) -> QPixmap:
+        mapa, p = self._faixa(largura, ALTURA_DA_REGUA, razao)
+        if self.pagina.coluna_mm:
+            self._pintar_a_coluna(p, QRectF(0, 0, largura, ALTURA_DA_REGUA), por_mm, self.pagina.coluna_mm, largura_mm)
+        p.setPen(QPen(QColor(aparencia().tema.mudo), 1.0))
         for mm, tamanho, com_numero in _tracos_da_regua(largura_mm, por_mm):
-            x = cima.left() + mm * por_mm
-            p.drawLine(QPointF(x, cima.bottom()), QPointF(x, cima.bottom() - tamanho))
+            x = mm * por_mm
+            p.drawLine(QPointF(x, ALTURA_DA_REGUA), QPointF(x, ALTURA_DA_REGUA - tamanho))
             if com_numero:
-                p.drawText(QPointF(x + 2, cima.top() + 9), str(mm))
+                p.drawText(QPointF(x + 2, 9), str(mm))
+        p.end()
+        return mapa
+
+    def _do_lado(self, por_mm: float, altura: float, altura_mm: float, razao: float) -> QPixmap:
+        mapa, p = self._faixa(ALTURA_DA_REGUA, altura, razao)
+        p.setPen(QPen(QColor(aparencia().tema.mudo), 1.0))
         for mm, tamanho, com_numero in _tracos_da_regua(altura_mm, por_mm):
-            y = esquerda.top() + mm * por_mm
-            p.drawLine(QPointF(esquerda.right(), y), QPointF(esquerda.right() - tamanho, y))
+            y = mm * por_mm
+            p.drawLine(QPointF(ALTURA_DA_REGUA, y), QPointF(ALTURA_DA_REGUA - tamanho, y))
             if com_numero:
                 p.save()
-                p.translate(esquerda.left() + 9, y + 2)
+                p.translate(9, y + 2)
                 p.rotate(-90)
                 p.drawText(QPointF(-14, 0), str(mm))
                 p.restore()
         p.end()
+        return mapa
 
     def _pintar_a_coluna(self, p: QPainter, cima: QRectF, por_mm: float, coluna: float, largura_mm: float) -> None:
         """A coluna da revista na régua de cima; além dela, o aviso."""

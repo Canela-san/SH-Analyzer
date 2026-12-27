@@ -166,7 +166,16 @@ Os gestos e os atalhos que valem dentro de um gráfico, nas Figuras, no caderno 
 | Ir a uma referência do caderno | Clique (no editor, Ctrl + clique) |
 | Nova página no caderno | Ctrl+Alt+N |
 | Copiar a seleção de uma tabela | Ctrl+C |
-| Duplicar o painel da figura; tirar o painel, ou esconder o elemento | Ctrl+D; Del |
+| Duplicar o item escolhido na figura; apagar, ou esconder o elemento | Ctrl+D; Del |
+| As ferramentas de desenhar da figura (com a página em foco) | V escolher, T texto, S seta, L linha, B linha quebrada, R retângulo, O elipse, C balão, N número |
+| Mover o item escolhido na figura: 1 mm, 10 mm, 0,1 mm | Setas; Shift + setas; Ctrl + setas |
+| Escolher vários itens na figura | Shift + clique, ou um laço em volta; Ctrl+A escolhe tudo |
+| Levar uma cópia do item da figura | Alt + arrastar |
+| Esticar do centro; na proporção; girar de passo em passo | Alt; Shift; Shift |
+| Copiar, recortar e colar itens da figura | Ctrl+C; Ctrl+X; Ctrl+V |
+| Agrupar e desagrupar; travar o item da figura | Ctrl+G; Ctrl+Shift+G; Ctrl+L |
+| A ordem das camadas da figura | Ctrl+] e Ctrl+[; até a frente e até atrás: Ctrl+Shift+] e Ctrl+Shift+[ |
+| Nos dados de um painel livre: entrar; sair | Duplo clique; Esc |
 | Copiar o estilo do painel da figura; colar em outro | Ctrl+Shift+C; Ctrl+Shift+V |
 | Exportar a figura de novo; as opções da exportação | Ctrl+E; Ctrl+Shift+E |
 | Abrir uma aba do terminal da placa; fechar a aba | Ctrl+Shift+T; Ctrl+Shift+W |

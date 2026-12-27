@@ -183,14 +183,17 @@ class ListaDeCamadas(QListWidget):
         """As camadas de agora; só refaz a lista quando uma linha é outra."""
         self._mudando = True
         try:
-            if list(linhas) != self._linhas:
-                mesmas = [a.id for a in linhas] == [a.id for a in self._linhas] == self.ids()
-                self._linhas = list(linhas)
-                if not mesmas:
+            antes, linhas = self._linhas, list(linhas)
+            if linhas != antes:
+                self._linhas = linhas
+                if [a.id for a in linhas] != [a.id for a in antes] or self.count() != len(antes):
+                    antes = []
                     self.clear()
                     for _c in linhas:
                         self.addItem(QListWidgetItem())
                 for k, c in enumerate(linhas):
+                    if antes and antes[k] == c:
+                        continue
                     item = self.item(k)
                     item.setText(c.nome)
                     item.setData(PAPEL_ID, c.id)
@@ -208,12 +211,14 @@ class ListaDeCamadas(QListWidget):
         """A escolha da página, aqui; a primeira fica à vista."""
         antes, self._mudando = self._mudando, True
         try:
-            for k, id_ in enumerate(self.ids()):
+            daqui, mudou = self.ids(), False
+            for k, id_ in enumerate(daqui):
                 item = self.item(k)
                 if item.isSelected() != (id_ in ids):
                     item.setSelected(id_ in ids)
-            primeira = next((k for k, i in enumerate(self.ids()) if i in ids), None)
-            if primeira is not None:
+                    mudou = True
+            primeira = next((k for k, i in enumerate(daqui) if i in ids), None)
+            if mudou and primeira is not None:
                 self.scrollToItem(self.item(primeira))
         finally:
             self._mudando = antes
@@ -314,10 +319,13 @@ class PainelDeCamadas(QWidget):
 
     def mostrar(self, linhas: Sequence[CamadaNaLista], escolhidas: Collection[str]) -> None:
         self.lista.mostrar(linhas, escolhidas)
-        self.escolher(escolhidas)
+        self._ligar_os_botoes(escolhidas)
 
     def escolher(self, escolhidas: Collection[str]) -> None:
         self.lista.escolher(escolhidas)
+        self._ligar_os_botoes(escolhidas)
+
+    def _ligar_os_botoes(self, escolhidas: Collection[str]) -> None:
         for b in self.botoes.values():
             b.setEnabled(bool(escolhidas))
 

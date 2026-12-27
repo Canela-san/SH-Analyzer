@@ -481,8 +481,8 @@ class PainelDeInserir(QWidget):
         self._buscas: dict[str, str] = {}
         grupo = QButtonGroup(self)
         abas = QHBoxLayout()
-        abas.setContentsMargins(6, 6, 6, 2)
-        abas.setSpacing(2)
+        abas.setContentsMargins(4, 6, 4, 2)
+        abas.setSpacing(0)
         for chave, (nome, nome_do_icone) in ABAS.items():
             b = QToolButton()
             b.setObjectName("aba_de_inserir")
@@ -491,7 +491,7 @@ class PainelDeInserir(QWidget):
             b.setIconSize(QSize(18, 18))
             b.setCheckable(True)
             b.setAutoRaise(True)
-            b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            b.setSizePolicy(QSizePolicy.Policy.MinimumExpanding, QSizePolicy.Policy.Fixed)
             IconeDoTema(b, nome_do_icone, papel_ligado="acento")
             b.clicked.connect(lambda _=False, c=chave: self.abrir(c))
             grupo.addButton(b)

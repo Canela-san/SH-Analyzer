@@ -125,6 +125,7 @@ class PropriedadesDoObjeto(QWidget):
         self.itens: EditorDeItens | None = None
         self.figura: Figura | None = None
         self.escolhidos: list[Objeto] = []
+        self._mostrados: tuple[Figura, list[Painel | Objeto], Quadro | None] | None = None
         self._enchendo = False
         self.secoes: dict[str, SecaoDaFigura] = {}
         self.coluna = QVBoxLayout(self)
@@ -320,7 +321,11 @@ class PropriedadesDoObjeto(QWidget):
 
     def mostrar(self, figura: Figura, itens: list[Painel | Objeto], quadro: Quadro | None) -> None:
         """Os itens escolhidos; ``quadro``: a caixa do único ou a de todos."""
+        agora = (figura.com(objetos=()), itens, quadro)
         self.figura = figura
+        if agora == self._mostrados:  # mudou outra coisa da figura: aqui está tudo como era
+            return
+        self._mostrados = agora
         self.escolhidos = objetos = [i for i in itens if isinstance(i, Objeto)]
         tipos = {o.tipo for o in objetos}
         self._enchendo = True

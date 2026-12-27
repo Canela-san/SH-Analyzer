@@ -225,3 +225,21 @@ def test_a_ponta_de_uma_seta_e_o_alvo_do_balao(area, qtbot):
     _leva(area, (40, 55), (45, 55), depois=CTRL)
     assert area.figura.item("n").x > x and area.figura.item("n").alvo == pytest.approx((70.0, 65.0), abs=0.3)
     assert math.isfinite(folha.por_mm)
+
+
+def test_a_regua_so_se_refaz_quando_muda(area, monkeypatch):
+    """A folha repinta a cada quadro de um arrasto: a régua, que não mudou, sai pronta."""
+    from sh_analyzer_gui.areas.figuras import pagina as mod
+
+    pagina, feitas = area.pagina, []
+    original = mod._tracos_da_regua
+    monkeypatch.setattr(mod, "_tracos_da_regua", lambda *a: feitas.append(a) or original(*a))
+    pagina.mostrar_a_regua(True)
+    pagina.folha.parentWidget().repaint()
+    feitas.clear()
+    for _ in range(3):
+        pagina.folha.repaint()
+    assert not feitas
+    pagina.ampliar(3)
+    pagina.folha.parentWidget().repaint()
+    assert len(feitas) == 2  # a de cima e a do lado, no zoom novo

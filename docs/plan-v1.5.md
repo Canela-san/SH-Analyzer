@@ -1,7 +1,8 @@
 # SH-Analyzer: o plano da v1.5 (23/12/2026)
 
 **O andamento:** a onda 1, a dos consertos, saiu na v1.4.8 (a seção 2.5 diz o que mudou no caminho), e a onda 2, a dos
-gráficos, na v1.4.9 (a seção 4.6). As outras três são uma proposta, à espera do dono do projeto.
+gráficos, na v1.4.9 (a seção 4.6), e a onda 3, a do estúdio, na v1.5.0 (a seção 5.1). As outras duas são uma proposta, à
+espera do dono do projeto.
 
 A varredura foi feita sobre a v1.4.7 (commit `636886e`), usando o aplicativo sem tela: cada vista e cada área
 fotografada, os números conferidos contra um sinal de resposta conhecida, 4 453 cliques, teclas e ações ao acaso, e o
@@ -25,7 +26,7 @@ até no computador fraco. O que falta está em quatro lugares:
    (consertado na v1.4.8; os desenhos novos saíram na v1.4.9).
 3. **Os gráficos** não ajudavam a mão: o cursor não grudava em nada, e a cor era a única aparência de um traço (feito na
    v1.4.9).
-4. **As Figuras** são um formulário em volta de uma imagem. Cada edição redesenha a página inteira (0,36 s aqui, 0,71 s no
+4. **As Figuras** eram um formulário em volta de uma imagem (refeitas na v1.5.0). Cada edição redesenha a página inteira (0,36 s aqui, 0,71 s no
    computador fraco), e não há formas, alinhamento, camadas nem página de tamanho livre.
 
 **A ordem proposta:**
@@ -341,6 +342,19 @@ O que saiu diferente do planejado:
 
 ![A proposta: a página livre, os símbolos, as guias e a barra no que foi clicado](images/plan-v1.5/figures.webp)
 
+### 5.1 O que mudou no caminho (onda 3)
+
+- **FIG-01:** a decisão está no [ADR 0007](adr/0007-layered-figure-page.md). O projeto só passa ao formato 10 quando usa o que o
+  estúdio trouxe; os outros continuam no 9, que a v1.4.9 abre.
+- **FIG-02:** as folhas grandes (A4 a A0 e o banner) já nascem com os painéis soltos; as páginas de coluna continuam na grade, e
+  **Soltar da grade** os solta. O que se põe numa página grande nasce na proporção da letra dela.
+- **FIG-05:** a barra vale também para as partes de um painel (a curva, os números do eixo, a legenda), e pode ser desligada.
+- **FIG-06:** a aba Símbolos entra com a biblioteca dela (FIG-09, na onda 4).
+- **FIG-07:** a figura nova reaproveita o espectro que o projeto já tem; o de Welch só é aberto quando não há nenhum.
+- **A régua:** ela se redesenhava a cada quadro de um arrasto. Guardada pronta, mover caiu de 5,1 para 2,7 ms.
+
+### 5.2 A proposta
+
 **Por que a tela de hoje não satisfaz:**
 
 - **A página é uma imagem.** Mover uma etiqueta redesenha tudo, e a página só volta 0,36 s depois.
@@ -505,8 +519,8 @@ O que teria pego estes defeitos antes de você.
 | Onda | Itens | Versão | Critério para sair |
 |---|---|---|---|
 | **1. Os consertos** (feita) | DEF-01 a DEF-04, DEF-06 a DEF-23, TEL-01, CAC-01, CAC-02, FIG-08 (com o DEF-05), GAR-01 a GAR-03, FLU-04 | v1.4.8 | Cada defeito com um teste que falhava antes; o dono confere a tela de carregamento no COSMIC |
-| **2. Os gráficos** | IMA-01 a IMA-04, ANG-01, CUR-01, TRA-01 a TRA-03, GRA-01, TEL-02 | v1.4.9 | Um ciclo medido com o ímã erra menos de 1 mHz no exemplo; nenhum quadro acima de 16 ms |
-| **3. O estúdio** | FIG-01 a FIG-07, ANG-02 | v1.5.0 | O banner da imagem montado do zero só com o mouse; mover a 60 quadros por segundo |
+| **2. Os gráficos** (feita) | IMA-01 a IMA-04, ANG-01, CUR-01, TRA-01 a TRA-03, GRA-01, TEL-02 | v1.4.9 | Um ciclo medido com o ímã erra menos de 1 mHz no exemplo; nenhum quadro acima de 16 ms |
+| **3. O estúdio** (feita) | FIG-01 a FIG-07, ANG-02 | v1.5.0 | O banner da imagem montado do zero só com o mouse; mover a 60 quadros por segundo |
 | **4. O acervo** | FIG-09 a FIG-12, TRA-04, GRA-04 | v1.5.1 | Seis modelos prontos; as tabelas acompanham a captura |
 | **5. O dia a dia** | FLU-01 a FLU-03, CLA-01 a CLA-05, UTI-01 a UTI-05, GRA-02, GRA-03, CUR-02, ANG-03, CAC-03, TEL-03, GAR-04 | v1.5.2 em diante | As metas da seção 11 |
 
@@ -517,7 +531,9 @@ testes de cada passo.
 
 ## 11. As metas
 
-"Hoje" é a v1.4.7. As quatro da onda 1 foram alcançadas na v1.4.8, e as duas da onda 2, na v1.4.9.
+"Hoje" é a v1.4.7. As quatro da onda 1 foram alcançadas na v1.4.8, as duas da onda 2, na v1.4.9, e as três da
+onda 3, na v1.5.0: mover um objeto leva 2,7 ms numa folha A4 com 30 objetos e 4 painéis, mudar um texto, 27 ms, e mudar
+uma curva, 75 ms (a mediana, na janela inteira a 1 920 × 1 080).
 
 | Medida | Hoje | Alvo | Onda |
 |---|---|---|---|
@@ -527,9 +543,9 @@ testes de cada passo.
 | Página vazia ao abrir a primeira figura | 0,8 a 3,4 s | 0 | 1 ✓ |
 | Frequência de um ciclo medida com os cursores | ±0,34 Hz, a olho | ±0,001 Hz | 2 ✓ |
 | Opções de aparência de um traço | 1 | 8 | 2 ✓ |
-| Mover um objeto da figura | 0,36 s | < 16 ms | 3 |
-| Mudar um texto da figura | 0,36 s | < 30 ms | 3 |
-| Objetos livres na página | 1 tipo | 14 tipos | 3 |
+| Mover um objeto da figura | 0,36 s | < 16 ms | 3 ✓ |
+| Mudar um texto da figura | 0,36 s | < 30 ms | 3 ✓ |
+| Objetos livres na página | 1 tipo | 14 tipos | 3 ✓ |
 | Da partida à janela: aqui e no fraco | 2,95 s e 7,3 s | < 2 s e < 5 s | 5 |
 | Maior travada num gesto comum, aqui | 270 ms | < 100 ms | 5 |
 
